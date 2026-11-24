@@ -353,6 +353,12 @@ fragmento correspondiente (del caso o del corpus público) y, cuando vienen de u
    como revisión humana individual.
 7. `factual_only` no llama a ningún proveedor de IA. `ai_if_budget` reutiliza los controles de 005 y,
    sin autorización, cae a informe factual.
+8. Si los filtros exactos de la regla no tienen registros en la instantánea confirmada, la evaluación
+   queda omitida con «Sin registros que cumplan las condiciones»: no se genera informe, PDF ni envío.
+   Un cero es ausencia de coincidencias, no ausencia de vulnerabilidades.
+9. **Procesar evaluaciones pendientes** recupera una vez las reclamaciones vencidas de ese caso y
+   procesa solo sus evaluaciones. Si una evaluación vuelve a interrumpirse queda fallida y requiere
+   revisión; nunca se restablecen ni reenvían componentes aceptados, solicitados o inciertos.
 
 ### Consulta y revisión humana
 

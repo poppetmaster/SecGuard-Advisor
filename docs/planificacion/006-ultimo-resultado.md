@@ -1,6 +1,6 @@
 # 006 — Último resultado
 
-**Fecha**: 2026-11-24  
+**Fecha**: 2026-11-24 (correcciones del Corte C aplicadas)  
 **Estado**: Cortes A, B y C implementados y validados localmente. T001–T081 completadas. No se
 inició 007 ni se retomó 003. Envío real de Telegram, llamadas pagadas y validaciones humanas
 recomendadas siguen pendientes y no se presentan como aprobados.
@@ -39,16 +39,18 @@ PDF. Evidencia: `docs/evidencia/006-corte-b/` y `docs/evidencia/006-correcciones
 - Interfaz en `/cases/{id}/notification-rules`, con formulario, versiones, estados, evaluaciones y
   destinatarios enmascarados; escritorio y móvil verificados.
 
-Migraciones: `b8c9d0e1f2a3` (reglas y evaluaciones) sobre `a7b8c9d0e1f2`. Upgrade/downgrade
-verificados en base temporal.
+Migraciones: `b8c9d0e1f2a3` (reglas y evaluaciones) y `c9d0e1f2a3b4` (`recovery_attempts`) sobre
+`a7b8c9d0e1f2`. Upgrade/downgrade verificados en base temporal.
 
 ## 4. Verificación observada
 
 | Comprobación | Resultado |
 |---|---|
-| `make check` | **886 passed, 45 deselected** |
+| `make check` | **895 passed, 45 deselected** |
 | Pruebas del Corte C (unit, contrato, encolado, regresión) | **44 passed** |
+| Pruebas focalizadas de las correcciones | **21 passed** |
 | Recorrido integrado + navegador de reglas + A + B + PDF | **7 passed** |
+| Recorrido integrado + navegador de reglas tras las correcciones | **2 passed** |
 | Migración `b8c9d0e1f2a3` | upgrade/downgrade OK |
 | `pre-commit run --all-files` | Todos los hooks en verde |
 
@@ -60,6 +62,21 @@ verificados en base temporal.
 - `docs/evidencia/006-corte-c/rules-desktop.png`, `rules-mobile.png`
 - `docs/evidencia/006-corte-c/automatic-history-desktop.png`
 - `docs/evidencia/006-corte-c/pdf-automatico.pdf` (3 páginas) y `pdf-page-1.png`
+
+## 5.1 Correcciones posteriores (2026-11-24)
+
+- **Reglas sin coincidencias**: antes de generar se cuentan en SQLite las filas de la instantánea
+  confirmada que cumplen los filtros exactos de la regla, sin multiplicar por CVE. Si el conteo es
+  cero, la evaluación queda `skipped` con `no_matching_records`, sin versión, PDF, síntesis, eventos
+  ni llamadas, y la interfaz muestra «Sin registros que cumplan las condiciones». Un cero no se
+  presenta como ausencia de vulnerabilidades.
+- **Recuperación acotada y operativa**: `recovery_attempts` permite una sola recuperación de una
+  reclamación vencida; la segunda deja `failed` con `recovery_exhausted`. La acción
+  `POST /cases/{id}/notification-rules/process` recupera y procesa solo ese caso, distingue pendiente,
+  ejecución vigente, recuperación agotada y entrega incierta, y no tiene efectos desde GET. Una
+  evaluación reclamada por otra ejecución no se apropia; nunca se restablecen ni reenvían componentes
+  `requested`, `uncertain` o `accepted`.
+- Evidencia: `docs/evidencia/006-correcciones-corte-c/`.
 
 ## 6. Fallos corregidos durante el corte
 

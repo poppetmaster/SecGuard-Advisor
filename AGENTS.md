@@ -313,6 +313,12 @@ la aplicación no ejecuta `create_all` al arrancar.
   cambia conserva lo aceptado y omite lo pendiente con motivo.
 - La política de contenido automática nunca habilita IP, nombres internos, Results ni el título del
   caso. `factual_only` no llama a IA; `ai_if_budget` no gasta sin autorización y presupuesto.
+- Antes de generar, la evaluación cuenta en SQLite las filas de la instantánea confirmada que cumplen
+  los filtros exactos de la regla, sin multiplicar por CVE. Sin coincidencias queda `skipped` con
+  `no_matching_records`: no hay versión, PDF, síntesis, eventos ni llamadas.
+- Una reclamación vencida se recupera una sola vez (`recovery_attempts`); la segunda queda `failed`
+  con `recovery_exhausted`. `POST /cases/{id}/notification-rules/process` recupera y procesa solo ese
+  caso; un GET nunca procesa y una evaluación reclamada por otra ejecución no se apropia.
 - No se declaran resultados, métricas ni estados de CI antes de ejecutarlos.
 
 ## Spec Kit

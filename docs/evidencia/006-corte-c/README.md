@@ -146,6 +146,14 @@ plantillas de informe y tarjeta «Fixed (antecedente histórico)» del PDF).
   (`delivery_partial`, `delivery_uncertain`); los estados por componente siguen siendo la evidencia
   principal.
 
+## 6.1 Correcciones posteriores (2026-11-24)
+
+Dos defectos se corrigieron después: reglas sin coincidencias (ahora `skipped` con
+`no_matching_records`, sin generación ni envío) y recuperación acotada con acción operativa
+«Procesar evaluaciones pendientes». La evidencia vigente está en
+`docs/evidencia/006-correcciones-corte-c/`; la tabla de resultados de este documento corresponde al
+corte original.
+
 ## 7. Límites y pendientes reales
 
 - Sin envío real de Telegram: no se usó token ni destino reales.

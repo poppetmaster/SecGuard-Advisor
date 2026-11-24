@@ -54,7 +54,7 @@ aprobados.
 
 | Comprobación | Resultado |
 |---|---|
-| `make check` | **886 passed, 45 deselected** |
+| `make check` | **895 passed, 45 deselected** |
 | Pruebas del Corte C | **44 passed** |
 | Recorrido + navegador de reglas + A + B + PDF | **7 passed** |
 | Migración `b8c9d0e1f2a3` | upgrade/downgrade OK |
@@ -70,6 +70,17 @@ aprobados.
 - `docs/evidencia/006-corte-c/pdf-automatico.pdf` y `pdf-page-1.png`
 - Cortes A y B: `docs/evidencia/006-corte-a/`, `docs/evidencia/006-correcciones-corte-a/`,
   `docs/evidencia/006-corte-b/`, `docs/evidencia/006-correcciones-corte-b/`
+
+## 4.1 Correcciones del Corte C (2026-11-24)
+
+- Sin coincidencias con los filtros exactos de la regla: evaluación `skipped` con
+  `no_matching_records`, sin informe, PDF, síntesis, eventos ni llamadas.
+- Una sola recuperación por evaluación (`recovery_attempts`); la segunda reclamación vencida queda
+  `failed` con `recovery_exhausted`.
+- **Procesar evaluaciones pendientes** (`POST /cases/{id}/notification-rules/process`) recupera y
+  procesa solo ese caso. Después de un reinicio: abrir **Reglas automáticas**, pulsar el botón y leer
+  el mensaje. Un GET no procesa.
+- Detalle: `docs/evidencia/006-correcciones-corte-c/README.md`.
 
 ## 5. Cómo probarlo
 
