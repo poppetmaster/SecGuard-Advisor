@@ -121,6 +121,26 @@ Antes del resumen y de nuevo antes del PDF. Si la revalidación falla entre comp
 - la revocación de un destinatario afecta solo a ese evento; otro destinatario que conserva sus
   permisos sigue recibiendo el informe.
 
+## Reglas automáticas (Corte C)
+
+- La confirmación de una importación crea una evaluación por regla activa del caso dentro de la misma
+  transacción (`notification_rule_evaluations`). Staging, vista previa, rechazo y cancelación no
+  crean evaluaciones; una importación idéntica repetida reutiliza la fila por `Unique(rule_id, import_id)`.
+- La ejecución ocurre después del commit de confirmación. La evaluación se reclama con
+  `pending → claimed`; una reclamación vencida (>120 s) vuelve a `pending` una vez.
+- La versión se genera o recupera con `generation_key = auto:<evaluation.id>` y
+  `create_report_version`; el vínculo `report_version_id` se persiste en una transacción corta. Si el
+  proceso cae antes, el reintento recupera la versión por la clave; si cae después, reutiliza versión
+  y eventos.
+- Los eventos se crean con `mode=automatic`, `rule_id` y `rule_version`; la autorización es la regla
+  activa, no una confirmación manual ficticia.
+- Antes de cada componente se revalida regla `active`, versión vigente, hash de contenido, destinatario
+  incluido, elegibilidad, vínculo y manifiesto del destinatario. Una regla desactivada deja los
+  componentes pendientes en `skipped` con `rule_inactive` o `rule_disabled` y conserva los aceptados.
+- La evaluación termina `done` con `reason_code=delivery_partial|delivery_uncertain` cuando la entrega
+  no fue completa, o `skipped` si ningún evento pudo enviarse. Los estados de los componentes siguen
+  siendo la evidencia de entrega.
+
 ## Contenido del mensaje
 
 - `summary`: texto breve con caso, identificador de versión, snapshot, cifras principales, focos y

@@ -20,6 +20,7 @@ from secguard_advisor.db.engine import create_engine_for_settings, create_sessio
 from secguard_advisor.db.recovery import reconcile_startup
 from secguard_advisor.documents.embedding import OllamaEmbeddingClient
 from secguard_advisor.evidence.budget import reconcile_startup as reconcile_budget_startup
+from secguard_advisor.notifications.evaluations import recover_stale_claims
 from secguard_advisor.notifications.executor import recover_interrupted
 from secguard_advisor.retrieval.errors import IndexError as IndexFailure
 from secguard_advisor.retrieval.index import QdrantIndex
@@ -32,6 +33,7 @@ from secguard_advisor.web.routes import (
     chat,
     contacts,
     documents,
+    notification_rules,
     notifications,
     reports,
     review,
@@ -125,6 +127,7 @@ def create_app(
                 reconcile_budget_startup(session)
                 session.commit()
             recover_interrupted(factory)
+            recover_stale_claims(factory)
             if not hasattr(app.state, "telegram_transport"):
                 app.state.telegram_transport = None
             yield
@@ -162,6 +165,7 @@ def create_app(
     app.include_router(reports.router)
     app.include_router(contacts.router)
     app.include_router(notifications.router)
+    app.include_router(notification_rules.router)
     app.include_router(chat.router)
     app.include_router(runs.router)
     app.include_router(review.router)

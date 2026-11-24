@@ -11,7 +11,7 @@ from secguard_advisor.reports.aliasing import apply_asset_aliases
 from secguard_advisor.reports.canonical import canonical_sha256
 from secguard_advisor.reports.errors import report_error
 from secguard_advisor.reports.metrics import ReportFilters, build_metrics
-from secguard_advisor.reports.privacy import DEFAULT_CONTENT_POLICY
+from secguard_advisor.reports.privacy import normalize_content_policy
 
 
 def build_dataset(
@@ -20,11 +20,13 @@ def build_dataset(
     case: Case,
     snapshot: QualysImport,
     filters: ReportFilters | None = None,
+    content_policy: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], str]:
     """Build the dataset and its canonical SHA-256 from SQLite."""
     if snapshot.case_id != case.id or snapshot.status != "confirmed":
         raise report_error("snapshot_not_confirmed")
     active = filters or ReportFilters()
+    policy = normalize_content_policy(content_policy)
     metric_block = build_metrics(session, case_id=case.id, snapshot=snapshot, filters=active)
     dataset: dict[str, Any] = {
         "schema_version": "report-dataset-v1",
@@ -48,7 +50,7 @@ def build_dataset(
             "origin": "imported",
             "provenance": snapshot.provenance,
         },
-        "content_policy": dict(DEFAULT_CONTENT_POLICY),
+        "content_policy": policy,
         "filters": active.as_dict(),
         "base": metric_block["base"],
         "cards": metric_block["cards"],

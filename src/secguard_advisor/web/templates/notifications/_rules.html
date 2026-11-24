@@ -1,0 +1,110 @@
+{% macro rule_list(case_id, rules, evaluations) %}
+<section class="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+  <h2 class="text-lg font-semibold text-slate-900">Versiones de la regla</h2>
+  {% if not rules %}
+  <p class="mt-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600">
+    Todavía no hay reglas para este caso. Una regla nueva queda desactivada hasta que la actives.
+  </p>
+  {% else %}
+  <ul class="mt-3 space-y-4">
+    {% for item in rules %}
+    <li class="rounded-xl border {% if item.rule.status == 'active' %}border-emerald-300 bg-emerald-50/40{% else %}border-slate-200{% endif %} p-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="text-sm font-semibold text-slate-900">Versión {{ item.version }} · {{ item.status_label }}</p>
+          <p class="mt-1 text-xs text-slate-500">
+            Creada {{ item.rule.created_at[:19].replace("T", " ") }}
+            {% if item.rule.activated_at %}· Activada {{ item.rule.activated_at[:19].replace("T", " ") }}{% endif %}
+            {% if item.rule.deactivated_at %}· Desactivada {{ item.rule.deactivated_at[:19].replace("T", " ") }}{% endif %}
+          </p>
+          <p class="mt-1 text-sm text-slate-700">Responsable declarado: {{ item.rule.author_declared or "sin declarar" }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          {% if item.rule.status in ["draft", "disabled"] %}
+          <form method="post" action="/cases/{{ case_id }}/notification-rules/{{ item.rule.id }}/activate" class="flex flex-wrap items-end gap-2" data-form-key="rule-activate">
+            <label class="text-xs text-slate-600">Responsable
+              <input class="mt-1 block w-44 rounded-lg border border-slate-300 px-2 py-1 text-sm" type="text" name="author_declared" value="{{ item.rule.author_declared }}">
+            </label>
+            <button type="submit" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white">Activar regla</button>
+          </form>
+          {% elif item.rule.status == "active" %}
+          <form method="post" action="/cases/{{ case_id }}/notification-rules/{{ item.rule.id }}/deactivate">
+            <button type="submit" class="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-800">Desactivar regla</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="mt-3 grid gap-3 text-sm text-slate-700 sm:grid-cols-2">
+        <div>
+          <p class="font-medium text-slate-900">Destinatarios</p>
+          <ul class="mt-1 space-y-1">
+            {% for contact in item.contacts %}
+            <li>{{ contact.alias }} · <span class="text-xs text-slate-500">{{ contact.masked_chat }}</span></li>
+            {% endfor %}
+          </ul>
+        </div>
+        <div>
+          <p class="font-medium text-slate-900">Disparador</p>
+          <p class="mt-1">Importación Qualys confirmada ({{ item.rule.trigger_type }})</p>
+          <p class="mt-2 font-medium text-slate-900">Síntesis</p>
+          <p class="mt-1">{{ item.synthesis_label }}</p>
+        </div>
+        <div>
+          <p class="font-medium text-slate-900">Condiciones</p>
+          <ul class="mt-1 list-disc space-y-1 pl-5">
+            {% for line in item.condition_lines %}<li>{{ line }}</li>{% endfor %}
+          </ul>
+        </div>
+        <div>
+          <p class="font-medium text-slate-900">Contenido autorizado</p>
+          <ul class="mt-1 list-disc space-y-1 pl-5">
+            {% for line in item.policy_lines %}<li>{{ line }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+      {% if item.rule.status == "active" %}
+      <p class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-900">
+        Autorización previa vigente. Los envíos automáticos se identifican como generados
+        automáticamente, sin revisión humana individual.
+      </p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+  <h2 class="text-lg font-semibold text-slate-900">Evaluaciones</h2>
+  <p class="mt-1 text-sm text-slate-600">Solo una importación confirmada genera evaluaciones. «Aceptado» no equivale a entregado ni leído.</p>
+  {% if evaluations %}
+  <div class="mt-3 overflow-x-auto">
+    <table class="w-full min-w-[820px] text-left text-sm">
+      <thead class="bg-slate-50">
+        <tr>
+          <th class="px-3 py-2">Fecha</th><th class="px-3 py-2">Regla</th><th class="px-3 py-2">Importación</th>
+          <th class="px-3 py-2">Estado</th><th class="px-3 py-2">Motivo</th><th class="px-3 py-2">Informe</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for evaluation in evaluations %}
+        <tr class="border-t border-slate-100">
+          <td class="px-3 py-2">{{ evaluation.created_at[:19].replace("T", " ") }}</td>
+          <td class="px-3 py-2">v{{ evaluation.rule_version }}</td>
+          <td class="px-3 py-2">#{{ evaluation.import_sequence if evaluation.import_sequence is not none else "—" }}</td>
+          <td class="px-3 py-2 font-medium">{{ evaluation.status_label }}</td>
+          <td class="px-3 py-2 text-xs text-slate-600">{{ evaluation.reason_label or "—" }}</td>
+          <td class="px-3 py-2">{% if evaluation.report_version_id %}<a class="text-blue-800 underline" href="/cases/{{ case_id }}/reports">Ver informe</a>{% else %}<span class="text-xs text-slate-500">—</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600">
+    Sin evaluaciones registradas. Confirmá una importación Qualys con una regla activa.
+  </p>
+  {% endif %}
+</section>
+{% endmacro %}

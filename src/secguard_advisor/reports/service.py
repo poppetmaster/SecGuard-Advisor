@@ -193,6 +193,7 @@ def create_report_version(
     case_id: str,
     snapshot_id: str,
     filters: ReportFilters | None = None,
+    content_policy: dict[str, Any] | None = None,
     author: str,
     synthesize: bool = False,
     generation_key: str | None = None,
@@ -226,7 +227,11 @@ def create_report_version(
             return _result(version)
 
         dataset, dataset_sha256 = build_dataset(
-            session, case=case, snapshot=snapshot, filters=active_filters
+            session,
+            case=case,
+            snapshot=snapshot,
+            filters=active_filters,
+            content_policy=content_policy,
         )
         session.commit()
 

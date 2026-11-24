@@ -21,6 +21,15 @@ NOTIFICATION_ERROR_CODES = {
     "uncertain_requires_review": "Un resultado incierto exige revisión explícita.",
     "retry_not_allowed": "El evento no admite reintento manual.",
     "component_revalidation_failed": "El destinatario o el contenido dejó de ser válido.",
+    "rule_not_found": "La regla no existe en este caso.",
+    "rule_not_activatable": "La regla no puede activarse en su estado actual.",
+    "rule_author_required": "La activación exige un responsable declarado.",
+    "rule_recipient_required": "La regla necesita al menos un destinatario.",
+    "rule_content_changed": (
+        "Las condiciones o los destinatarios cambiaron; creá una versión nueva."
+    ),
+    "evaluation_not_found": "La evaluación no existe en este caso.",
+    "generation_failed": "No se pudo generar el informe automático.",
 }
 
 

@@ -17,6 +17,8 @@ from secguard_advisor.db.models import (
     QualysVulnerability,
     QualysVulnerabilityCve,
 )
+from secguard_advisor.notifications.channels.telegram import build_transport
+from secguard_advisor.notifications.executor import run_pending_evaluations
 from secguard_advisor.tools.findings import FindingsArguments
 from secguard_advisor.vulnerabilities.queries import (
     get_confirmed,
@@ -625,6 +627,23 @@ def vulnerabilities_preview_view(request: Request, case_id: str, import_id: str)
     return _render_preview(request, resolved_id, case_title, record)
 
 
+def _run_automatic_notifications(request: Request) -> None:
+    """Run rule evaluations after a confirmation commits; never undo the confirmation."""
+    try:
+        transport = request.app.state.telegram_transport
+        if transport is None:
+            transport = build_transport(request.app.state.settings)
+            request.app.state.telegram_transport = transport
+        run_pending_evaluations(
+            request.app.state.session_factory,
+            request.app.state.settings,
+            transport,
+            generation_slot=request.app.state.generation_slot,
+        )
+    except Exception:
+        return
+
+
 @router.post(
     "/cases/{case_id}/vulnerabilities/imports/{import_id}/confirm",
     response_class=HTMLResponse,
@@ -653,6 +672,7 @@ def vulnerabilities_confirm_view(request: Request, case_id: str, import_id: str)
             status_code=status,
             error=exc.message,
         )
+    _run_automatic_notifications(request)
     notice_code = "idempotent" if result.idempotent else "confirmed"
     target = f"/cases/{resolved_id}/vulnerabilities?notice={notice_code}"
     if _is_htmx(request):

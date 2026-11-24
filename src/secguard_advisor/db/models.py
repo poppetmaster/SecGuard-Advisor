@@ -1342,3 +1342,96 @@ class NotificationAttempt(Base):
         ),
         CheckConstraint("attempt_no >= 1", name="attempt_no_positive"),
     )
+
+
+class NotificationRule(Base):
+    """Versión de una regla de envío automático por caso."""
+
+    __tablename__ = "notification_rules"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    case_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
+    trigger_type: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="qualys_import_confirmed"
+    )
+    conditions_json: Mapped[str] = mapped_column(Text, nullable=False)
+    content_policy_json: Mapped[str] = mapped_column(Text, nullable=False)
+    synthesis_policy: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="factual_only"
+    )
+    author_declared: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default=utc_now_iso)
+    activated_at: Mapped[str | None] = mapped_column(String(40))
+    deactivated_at: Mapped[str | None] = mapped_column(String(40))
+    supersedes_rule_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("notification_rules.id", ondelete="SET NULL")
+    )
+
+    __table_args__ = (
+        UniqueConstraint("case_id", "version", name="uq_notification_rules_case_version"),
+        Index("ix_notification_rules_case_status", "case_id", "status"),
+        _status_check("status", ("draft", "active", "disabled", "superseded"), "rule_status_valid"),
+        _status_check("trigger_type", ("qualys_import_confirmed",), "rule_trigger_valid"),
+        _status_check(
+            "synthesis_policy", ("factual_only", "ai_if_budget"), "rule_synthesis_policy_valid"
+        ),
+        CheckConstraint("version >= 1", name="rule_version_positive"),
+        CheckConstraint(
+            "status != 'active' OR (activated_at IS NOT NULL AND author_declared != '')",
+            name="active_rule_has_author",
+        ),
+    )
+
+
+class NotificationRuleContact(Base):
+    """Destinatario autorizado por una versión de regla."""
+
+    __tablename__ = "notification_rule_contacts"
+
+    rule_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("notification_rules.id", ondelete="CASCADE"), primary_key=True
+    )
+    contact_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("contact_channels.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default=utc_now_iso)
+
+
+class NotificationRuleEvaluation(Base):
+    """Evaluación durable de una regla para una importación confirmada."""
+
+    __tablename__ = "notification_rule_evaluations"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    case_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("cases.id", ondelete="CASCADE"), nullable=False
+    )
+    import_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("qualys_imports.id", ondelete="CASCADE"), nullable=False
+    )
+    rule_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("notification_rules.id", ondelete="CASCADE"), nullable=False
+    )
+    generation_key: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    report_version_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("report_versions.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    reason_code: Mapped[str | None] = mapped_column(String(60))
+    error_code: Mapped[str | None] = mapped_column(String(60))
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default=utc_now_iso)
+    claimed_at: Mapped[str | None] = mapped_column(String(40))
+    finished_at: Mapped[str | None] = mapped_column(String(40))
+
+    __table_args__ = (
+        UniqueConstraint("rule_id", "import_id", name="uq_rule_evaluations_rule_import"),
+        Index("ix_rule_evaluations_status", "status", "created_at"),
+        _status_check(
+            "status", ("pending", "claimed", "done", "skipped", "failed"), "evaluation_status_valid"
+        ),
+    )

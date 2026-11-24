@@ -23,6 +23,7 @@ from secguard_advisor.db.models import (
     new_id,
     utc_now_iso,
 )
+from secguard_advisor.notifications.evaluations import enqueue_confirmed_import
 from secguard_advisor.vulnerabilities import (
     ADAPTER_VERSION,
     PRIORITY_RULE_VERSION,
@@ -146,6 +147,8 @@ class QualysImportService:
                 if record is None or record.case_id != case_id:
                     raise ImportNotFoundError()
                 if record.status == "confirmed":
+                    enqueue_confirmed_import(session, record)
+                    session.commit()
                     return ConfirmResult(record, idempotent=True)
                 if record.status != "staged":
                     raise InvalidTransitionError(
@@ -167,6 +170,7 @@ class QualysImportService:
                 record.confirmed_sequence = (maximum or 0) + 1
                 record.expires_at = None
                 sha = record.csv_sha256
+                enqueue_confirmed_import(session, record)
                 try:
                     session.commit()
                 except IntegrityError:

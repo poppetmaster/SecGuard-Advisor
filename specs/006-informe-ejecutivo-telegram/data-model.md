@@ -323,7 +323,7 @@ activos y vinculados al caso.
 | `generation_key` | String(64) | **UNIQUE**, no nulo; `auto:<evaluation.id>` |
 | `report_version_id` | FK `report_versions.id` SET NULL | versión generada; se conserva para reintentos |
 | `status` | String(20) | `pending`, `claimed`, `done`, `skipped`, `failed` |
-| `reason_code` | String(60) | motivo de omisión |
+| `reason_code` | String(60) | motivo de omisión o resultado acotado de la entrega (`delivery_partial`, `delivery_uncertain`) |
 | `error_code` | String(60) | error acotado |
 | `created_at`, `claimed_at`, `finished_at` | String(40) | |
 

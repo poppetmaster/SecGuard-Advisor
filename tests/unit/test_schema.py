@@ -61,6 +61,9 @@ EXPECTED_TABLES = {
     "notification_events",
     "notification_components",
     "notification_attempts",
+    "notification_rules",
+    "notification_rule_contacts",
+    "notification_rule_evaluations",
 }
 
 

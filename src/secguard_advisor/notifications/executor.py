@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import time
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
@@ -15,6 +16,9 @@ from secguard_advisor.db.models import (
     NotificationAttempt,
     NotificationComponent,
     NotificationEvent,
+    NotificationRule,
+    NotificationRuleEvaluation,
+    QualysImport,
     ReportArtifact,
     ReportConfirmation,
     ReportVersion,
@@ -25,12 +29,22 @@ from secguard_advisor.notifications.contacts import eligibility_error
 from secguard_advisor.notifications.delivery import (
     claim_component,
     components,
+    ensure_event,
     finish_attempt,
     refresh_event_status,
 )
 from secguard_advisor.notifications.errors import NotificationError
+from secguard_advisor.notifications.evaluations import claim_evaluation, mark_evaluation
 from secguard_advisor.notifications.manifest import build_manifest, build_recipient_manifest
+from secguard_advisor.notifications.rules import (
+    rule_contact_ids,
+    rule_content_policy,
+    rule_filters,
+    verify_rule_integrity,
+)
 from secguard_advisor.reports.canonical import parse_json
+from secguard_advisor.reports.errors import ReportError
+from secguard_advisor.reports.service import create_report_version
 
 SENDABLE = ("prepared",)
 BLOCKABLE = ("prepared", "failed")
@@ -79,6 +93,24 @@ def _revalidate(session: Session, event: NotificationEvent) -> _Revalidation:
             return _Revalidation(error_code="manifest_mismatch")
         if approved_recipients_sha256 != current["recipients_sha256"]:
             return _Revalidation(error_code="manifest_mismatch")
+    elif event.mode == "automatic":
+        rule = session.get(NotificationRule, event.rule_id) if event.rule_id else None
+        if (
+            rule is None
+            or rule.case_id != event.case_id
+            or rule.status != "active"
+            or event.rule_version != rule.version
+            or verify_rule_integrity(session, rule) is not None
+        ):
+            return _Revalidation(error_code="rule_inactive")
+        approved_ids = rule_contact_ids(session, rule.id)
+        if contact.id not in approved_ids:
+            return _Revalidation(error_code="rule_inactive")
+        current = build_manifest(session, version, approved_ids)
+        if approved_recipients_sha256 != current["recipients_sha256"]:
+            return _Revalidation(error_code="manifest_mismatch")
+    else:
+        return _Revalidation(error_code="manifest_mismatch")
     reason = eligibility_error(session, contact=contact, case_id=event.case_id)
     if reason is not None:
         return _Revalidation(error_code=reason)
@@ -293,6 +325,201 @@ def execute_event(
         return event.status
 
 
+def _evaluation_status(factory: sessionmaker[Session], evaluation_id: str) -> str:
+    with factory() as session:
+        evaluation = session.get(NotificationRuleEvaluation, evaluation_id)
+        return evaluation.status if evaluation is not None else "missing"
+
+
+def _finish_evaluation(
+    factory: sessionmaker[Session],
+    evaluation_id: str,
+    *,
+    status: str,
+    reason_code: str | None = None,
+    error_code: str | None = None,
+) -> None:
+    with factory() as session:
+        evaluation = session.get(NotificationRuleEvaluation, evaluation_id)
+        if evaluation is None:
+            return
+        mark_evaluation(
+            session,
+            evaluation,
+            status=status,
+            reason_code=reason_code,
+            error_code=error_code,
+        )
+        session.commit()
+
+
+def execute_evaluation(
+    factory: sessionmaker[Session],
+    settings: Settings,
+    transport: TelegramTransport,
+    evaluation_id: str,
+    *,
+    generation_slot: Any | None = None,
+    chart_renderer: Any | None = None,
+    pdf_renderer: Any | None = None,
+    synthesis_generator: Any | None = None,
+) -> str:
+    """Generate or recover one automatic report and deliver it, idempotently."""
+    with factory() as session:
+        evaluation = session.get(NotificationRuleEvaluation, evaluation_id)
+        if evaluation is None:
+            raise NotificationError("evaluation_not_found", "La evaluación no existe.")
+        if evaluation.status in {"done", "skipped"}:
+            return evaluation.status
+        if evaluation.status == "pending":
+            claimed = claim_evaluation(session, evaluation_id)
+            session.commit()
+            if not claimed:
+                return _evaluation_status(factory, evaluation_id)
+        elif evaluation.status != "claimed":
+            return evaluation.status
+        else:
+            session.commit()
+        rule = session.get(NotificationRule, evaluation.rule_id)
+        import_record = session.get(QualysImport, evaluation.import_id)
+        case_id = evaluation.case_id
+        if rule is None or rule.case_id != case_id or rule.status != "active":
+            mark_evaluation(session, evaluation, status="skipped", reason_code="rule_inactive")
+            session.commit()
+            return evaluation.status
+        if verify_rule_integrity(session, rule) is not None:
+            mark_evaluation(
+                session, evaluation, status="skipped", reason_code="rule_content_changed"
+            )
+            session.commit()
+            return evaluation.status
+        if import_record is None or import_record.status != "confirmed":
+            mark_evaluation(
+                session, evaluation, status="skipped", reason_code="import_not_confirmed"
+            )
+            session.commit()
+            return evaluation.status
+        snapshot_id = import_record.id
+        filters = rule_filters(rule)
+        content_policy = rule_content_policy(rule)
+        synthesize = rule.synthesis_policy == "ai_if_budget"
+        author = f"Regla automática v{rule.version} · {rule.author_declared}".strip()
+        generation_key = evaluation.generation_key
+        rule_id = rule.id
+        rule_version = rule.version
+        contact_ids = rule_contact_ids(session, rule.id)
+        session.commit()
+
+    try:
+        renderers: dict[str, Any] = {}
+        if chart_renderer is not None:
+            renderers["chart_renderer"] = chart_renderer
+        if pdf_renderer is not None:
+            renderers["pdf_renderer"] = pdf_renderer
+        if synthesis_generator is not None:
+            renderers["synthesis_generator"] = synthesis_generator
+        with factory() as session:
+            result = create_report_version(
+                session,
+                settings,
+                case_id=case_id,
+                snapshot_id=snapshot_id,
+                filters=filters,
+                content_policy=content_policy,
+                author=author,
+                synthesize=synthesize,
+                generation_key=generation_key,
+                session_factory=factory,
+                generation_slot=generation_slot,
+                **renderers,
+            )
+            session.commit()
+    except ReportError as exc:
+        _finish_evaluation(factory, evaluation_id, status="failed", error_code=exc.code)
+        return "failed"
+
+    with factory() as session:
+        evaluation = session.get(NotificationRuleEvaluation, evaluation_id)
+        assert evaluation is not None
+        version = session.get(ReportVersion, result.version_id)
+        if version is None or version.status != "ready":
+            mark_evaluation(session, evaluation, status="failed", error_code="generation_failed")
+            session.commit()
+            return evaluation.status
+        contacts = [
+            contact
+            for contact in (session.get(ContactChannel, cid) for cid in contact_ids)
+            if contact is not None
+        ]
+        if not contacts:
+            mark_evaluation(session, evaluation, status="skipped", reason_code="contact_unverified")
+            session.commit()
+            return evaluation.status
+        manifest = build_manifest(session, version, [contact.id for contact in contacts])
+        event_ids = []
+        for contact in contacts:
+            event, _created = ensure_event(
+                session,
+                version=version,
+                contact=contact,
+                manifest=manifest,
+                mode="automatic",
+                rule_id=rule_id,
+                rule_version=rule_version,
+            )
+            event_ids.append(event.id)
+        evaluation.report_version_id = version.id
+        session.commit()
+
+    for event_id in event_ids:
+        execute_event(factory, settings, transport, event_id)
+
+    with factory() as session:
+        evaluation = session.get(NotificationRuleEvaluation, evaluation_id)
+        assert evaluation is not None
+        if evaluation.status == "skipped":
+            return evaluation.status
+        uncertain = False
+        incomplete = False
+        all_skipped = True
+        skip_reason = None
+        for event_id in event_ids:
+            event = session.get(NotificationEvent, event_id)
+            if event is None:
+                incomplete = True
+                all_skipped = False
+                continue
+            values = components(session, event.id)
+            if event.status != "skipped":
+                all_skipped = False
+            elif skip_reason is None:
+                skip_reason = next(
+                    (row.error_code for row in values.values() if row.error_code),
+                    "component_revalidation_failed",
+                )
+            if event.status in {"uncertain", "sending"} or any(
+                row.status == "uncertain" for row in values.values()
+            ):
+                uncertain = True
+            elif event.status != "accepted":
+                incomplete = True
+        if all_skipped:
+            mark_evaluation(
+                session,
+                evaluation,
+                status="skipped",
+                reason_code=skip_reason or "component_revalidation_failed",
+            )
+        elif uncertain:
+            mark_evaluation(session, evaluation, status="done", reason_code="delivery_uncertain")
+        elif incomplete:
+            mark_evaluation(session, evaluation, status="done", reason_code="delivery_partial")
+        else:
+            mark_evaluation(session, evaluation, status="done")
+        session.commit()
+        return evaluation.status
+
+
 def retry_event(
     factory: sessionmaker[Session], settings: Settings, transport: TelegramTransport, event_id: str
 ) -> str:
@@ -324,6 +551,37 @@ def retry_event(
         event.status = "queued"
         session.commit()
     return execute_event(factory, settings, transport, event_id)
+
+
+def run_pending_evaluations(
+    factory: sessionmaker[Session],
+    settings: Settings,
+    transport: TelegramTransport,
+    *,
+    generation_slot: Any | None = None,
+    limit: int = 20,
+    chart_renderer: Any | None = None,
+    pdf_renderer: Any | None = None,
+    synthesis_generator: Any | None = None,
+) -> list[str]:
+    """Execute pending evaluations after a confirmation commits."""
+    from secguard_advisor.notifications.evaluations import pending_ids
+
+    results = []
+    for evaluation_id in pending_ids(factory, limit=limit):
+        results.append(
+            execute_evaluation(
+                factory,
+                settings,
+                transport,
+                evaluation_id,
+                generation_slot=generation_slot,
+                chart_renderer=chart_renderer,
+                pdf_renderer=pdf_renderer,
+                synthesis_generator=synthesis_generator,
+            )
+        )
+    return results
 
 
 def recover_interrupted(factory: sessionmaker[Session]) -> int:

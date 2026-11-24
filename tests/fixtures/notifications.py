@@ -128,3 +128,66 @@ def make_eligible_contact(
         contact = session.get(ContactChannel, contact_id)
         session.expunge(contact)
         return contact, transport
+
+
+FIXTURES = Path(__file__).resolve().parent / "files"
+
+
+def make_rule(
+    context: ReportContext,
+    contact_ids: list[str],
+    *,
+    filters: dict | None = None,
+    content_policy: dict | None = None,
+    synthesis_policy: str = "factual_only",
+    author: str = "Prueba",
+    activate: bool = False,
+) -> str:
+    from secguard_advisor.notifications.rules import activate_rule, create_rule
+
+    with context.session_factory() as session:
+        rule = create_rule(
+            session,
+            case_id=context.case_id,
+            contact_ids=contact_ids,
+            filters=filters or {},
+            content_policy=content_policy or {"detail_level": "executive"},
+            synthesis_policy=synthesis_policy,
+            author=author,
+        )
+        session.commit()
+        rule_id = rule.id
+    if activate:
+        with context.session_factory() as session:
+            activate_rule(
+                session, case_id=context.case_id, rule_id=rule_id, author=author or "Prueba"
+            )
+            session.commit()
+    return rule_id
+
+
+def stage_and_confirm(context: ReportContext, filename: str = "qualys_synthetic_valid.csv") -> str:
+    from secguard_advisor.vulnerabilities.service import QualysImportService
+
+    service = QualysImportService(context.session_factory, context.settings)
+    result = service.stage_import(
+        context.case_id,
+        filename,
+        (FIXTURES / filename).read_bytes(),
+        manifest_path=FIXTURES / "qualys_synthetic_manifest.json",
+    )
+    service.confirm_import(context.case_id, result.import_record.id)
+    return result.import_record.id
+
+
+def stage_import(context: ReportContext, filename: str = "qualys_synthetic_valid.csv") -> str:
+    from secguard_advisor.vulnerabilities.service import QualysImportService
+
+    service = QualysImportService(context.session_factory, context.settings)
+    result = service.stage_import(
+        context.case_id,
+        filename,
+        (FIXTURES / filename).read_bytes(),
+        manifest_path=FIXTURES / "qualys_synthetic_manifest.json",
+    )
+    return result.import_record.id
