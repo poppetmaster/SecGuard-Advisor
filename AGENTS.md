@@ -48,9 +48,8 @@ explícito para 005 y una acción externa controlada para 006. 004 reconstruye e
 desde SQLite, sin migrar vectores de Chroma, sin escritura dual, sin comparación obligatoria y sin
 retorno a Chroma; los archivos Chroma existentes no se borran. La implementación actual usa Qdrant +
 Ollama; 004 está implementado y aceptado localmente; 005 tiene adaptadores API implementados con
-aceptación externa real pendiente; 006 Cortes A y B están implementados localmente, pero el envío
-real de Telegram, las reglas automáticas y la recuperación automática no están implementados ni
-aceptados.
+aceptación externa real pendiente; 006 Cortes A, B y C están implementados localmente, pero el envío
+real de Telegram, las llamadas pagadas y la aceptación integrada no están verificados.
 
 **005 Entregas 1–3 completadas (2026-11-22):** `specs/005-generador-configurable/` define la
 selección explícita del generador entre Ollama local, DeepSeek (`deepseek-flash`) y Anthropic Claude
@@ -100,13 +99,30 @@ fijan el manifiesto por alcance, la ejecución atómica e idempotente, la persis
 verificación y la integridad del PDF. Evidencia: `docs/evidencia/006-corte-b/` y
 `docs/evidencia/006-correcciones-corte-b/`.
 
+**006 Corte C implementado (2026-11-24):** `specs/006-informe-ejecutivo-telegram/` define reglas
+versionadas por caso en `/cases/{id}/notification-rules`. Una regla nueva queda `draft` y desactivada;
+activarla es una autorización previa explícita para envíos futuros que coincidan con sus condiciones.
+Cambiar destinatarios, condiciones o contenido crea una versión nueva y exige reactivación; desactivar
+bloquea. La confirmación de una importación Qualys crea una evaluación durable
+(`notification_rule_evaluations`) en la misma transacción; staging, vista previa, rechazo y
+cancelación no encolan, y `Unique(rule_id, import_id)` evita duplicados. La versión se genera o
+recupera con `generation_key = auto:<evaluation.id>`: si el proceso cae antes de guardar
+`report_version_id`, el reintento recupera la misma versión; si cae después, reutiliza versión y
+eventos. Los eventos usan `mode=automatic` con `rule_id` y `rule_version`; la revalidación antes de
+cada componente exige regla activa, hash de contenido, destinatario, consentimiento, vínculo,
+manifiesto e integridad del PDF. `factual_only` no llama a IA; `ai_if_budget` reutiliza los controles
+de 005 y cae a informe factual sin autorización. Toda la aceptación usa `StubTelegramTransport`; no se
+enviaron mensajes reales ni se hicieron llamadas pagadas. Evidencia:
+`docs/evidencia/006-corte-c/`.
+
 La interfaz es multipágina con renderizado del servidor: cabecera, barra lateral persistente en
 escritorio, menú desplegable en móvil y una sección visible por ruta. Las secciones son `/cases`,
 `/cases/new`, `/cases/{id}` (resumen), `/cases/{id}/documents`, `/cases/{id}/vulnerabilities`, `/cases/{id}/reports` y
 `/cases/{id}/chat`; la evidencia de ejecución vive en `/cases/{id}/runs/{run_id}`. El grupo
 **Administración** incluye `/settings/ai`, `/settings/ai/usage` y `/settings/contacts`. Las
-notificaciones por caso viven en `/cases/{id}/notifications` y la preparación en
-`/cases/{id}/reports/{report_id}/versions/{n}/notifications`. HTMX se conserva solo dentro de cada
+notificaciones por caso viven en `/cases/{id}/notifications`, la preparación en
+`/cases/{id}/reports/{report_id}/versions/{n}/notifications` y las reglas automáticas en
+`/cases/{id}/notification-rules`. HTMX se conserva solo dentro de cada
 sección.
 
 La verdad normativa vive en [`CONSTITUTION.md`](./CONSTITUTION.md), que es un enlace simbólico a
@@ -287,6 +303,16 @@ la aplicación no ejecuta `create_all` al arrancar.
 - Antes de iniciar la entrega se verifica el SHA-256 del PDF contra el manifiesto confirmado. Si falta
   o difiere, no se envía el resumen ni el PDF; se entregan los mismos bytes validados, sin una segunda
   lectura, y el hash aprobado nunca se actualiza automáticamente.
+- Una regla automática se versiona por caso y empieza desactivada. Solo una regla `active` dispara
+  envíos, y cambiar destinatarios, condiciones o contenido exige una versión nueva y reactivación.
+- La confirmación de una importación Qualys crea las evaluaciones en la misma transacción. La versión
+  usa `generation_key = auto:<evaluation.id>` y `report_version_id` se conserva; nunca se crea otra
+  versión para eludir la idempotencia. Manual y automático comparten `SHA-256(caso:versión:contacto)`.
+- Un evento automático se revalida contra la regla activa, su versión y hash, el destinatario, el
+  consentimiento, el vínculo, el manifiesto y el PDF antes de cada componente. Una autorización que
+  cambia conserva lo aceptado y omite lo pendiente con motivo.
+- La política de contenido automática nunca habilita IP, nombres internos, Results ni el título del
+  caso. `factual_only` no llama a IA; `ai_if_budget` no gasta sin autorización y presupuesto.
 - No se declaran resultados, métricas ni estados de CI antes de ejecutarlos.
 
 ## Spec Kit

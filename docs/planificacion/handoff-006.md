@@ -1,133 +1,111 @@
 # Handoff — 006 Informe ejecutivo y notificaciones Telegram
 
-**Fecha**: 2026-11-23  
-**Estado**: Cortes A y B implementados y validados localmente. T001–T056 completadas; T057–T081
-pendientes. Envío real de Telegram no verificado; reglas automáticas y recuperación automática no
-implementadas.  
-**Rama**: `006-informe-ejecutivo-telegram`.  
+**Fecha**: 2026-11-24  
+**Estado**: Cortes A, B y C implementados y validados localmente. T001–T081 completadas. Envío real
+de Telegram, llamadas pagadas y validaciones humanas recomendadas pendientes; no se presentan como
+aprobados.  
+**Rama de trabajo**: `main`.  
 **Constitución**: 1.4.0.
 
-## 1. Artefactos del Corte B
+## 1. Artefactos por corte
+
+### Corte A (informe)
+
+`src/secguard_advisor/reports/` (`canonical`, `dataset`, `metrics`, `aliasing`, `charts`, `privacy`,
+`artifacts`, `render`, `synthesis`, `service`), rutas y plantillas de `reports`, migraciones
+`d8e9f0a1b2c3` y `e2f3a4b5c6d7`, `scripts/render_report_charts.mjs` y
+`scripts/check_pdf_runtime.py`.
+
+### Corte B (contactos y envío manual)
+
+`src/secguard_advisor/notifications/` (`contacts`, `verification`, `manifest`, `confirmations`,
+`delivery`, `executor`, `manual`, `channels/*`), rutas `contacts` y `notifications`, plantillas
+`contacts/` y `notifications/`, migración `f3a4b5c6d7e8` y `a7b8c9d0e1f2`.
+
+### Corte C (reglas automáticas)
 
 | Archivo / módulo | Contenido |
 |---|---|
-| `src/secguard_advisor/notifications/contacts.py` | Alta, estado, consentimiento, activación y vínculos por caso |
-| `src/secguard_advisor/notifications/verification.py` | Desafío con hash, expiración, intentos y límite de solicitudes |
-| `src/secguard_advisor/notifications/channels/base.py` | Protocolo de transporte, resultados y errores tipados |
-| `src/secguard_advisor/notifications/channels/telegram.py` | `RealTelegramTransport` (timeouts, sin reintentos) y `StubTelegramTransport` |
-| `src/secguard_advisor/notifications/manifest.py` | Manifiesto `report-manifest-v1` y texto saliente |
-| `src/secguard_advisor/notifications/confirmations.py` | Confirmación y validación de manifiesto |
-| `src/secguard_advisor/notifications/delivery.py` | Eventos, componentes, intentos e idempotencia |
-| `src/secguard_advisor/notifications/executor.py` | Revalidación por componente, parciales y recuperación |
-| `src/secguard_advisor/notifications/manual.py` | Envío manual síncrono y reintento |
-| `src/secguard_advisor/web/routes/contacts.py` | Rutas de contactos, verificación, consentimiento y vínculos |
-| `src/secguard_advisor/web/routes/notifications.py` | Preview, confirmación, envío, historial y reintento |
-| `src/secguard_advisor/web/templates/contacts/`, `notifications/`, `reports/_notifications.html` | Interfaz del corte |
-| `alembic/versions/f3a4b5c6d7e8_add_notifications_manual.py` | Contactos, desafíos, confirmaciones, eventos, componentes, intentos |
-| `alembic/versions/a7b8c9d0e1f2_add_event_confirmation.py` | `notification_events.confirmation_id` (FK SET NULL) |
-| `tests/fixtures/notifications.py` | Helpers con transporte doble y PDF ficticio |
-| `tests/unit/test_contacts.py`, `test_contact_verification.py`, `test_telegram_transport.py`, `test_report_manifest.py`, `test_confirmations.py`, `test_manual_send.py`, `test_delivery_*.py`, `test_notifications_manual_migration.py` | Pruebas unitarias del corte |
-| `tests/contract/test_contact_verification_routes.py`, `test_manual_delivery.py`, `test_notification_history.py` | Contratos de rutas |
-| `tests/acceptance/test_manual_notification_journey.py`, `test_manual_notification_browser.py` | Recorrido y navegador |
-
-El Corte A conserva sus artefactos en `src/secguard_advisor/reports/`, `scripts/` y
-`tests/.../test_report_*`.
+| `src/secguard_advisor/notifications/rules.py` | Reglas versionadas, activación, desactivación, huella de contenido y filtros |
+| `src/secguard_advisor/notifications/evaluations.py` | Outbox durable, reclamo atómico y recuperación de reclamaciones vencidas |
+| `src/secguard_advisor/notifications/executor.py` | `execute_evaluation`, `run_pending_evaluations`, revalidación automática |
+| `src/secguard_advisor/notifications/delivery.py` | Eventos, manifiesto por destinatario e idempotencia compartida |
+| `src/secguard_advisor/notifications/manifest.py` | Manifiesto del conjunto y manifiesto derivado por evento |
+| `src/secguard_advisor/vulnerabilities/service.py` | Encolado en la misma transacción de confirmación |
+| `src/secguard_advisor/web/routes/notification_rules.py` | Listado, creación, activación y desactivación |
+| `src/secguard_advisor/web/templates/notifications/rules.html`, `_rule_form.html`, `_rules.html` | Interfaz de reglas |
+| `alembic/versions/b8c9d0e1f2a3_add_notification_rules.py` | `notification_rules`, `notification_rule_contacts`, `notification_rule_evaluations` |
+| `tests/unit/test_notification_rules*.py`, `test_rule_*.py`, `test_cross_mode_delivery.py`, `test_automatic_synthesis_policy.py` | Pruebas del Corte C |
+| `tests/integration/test_import_rule_enqueue.py` | Encolado y rollback |
+| `tests/contract/test_rule_routes.py` | Contrato de rutas |
+| `tests/acceptance/test_report_notifications_journey.py`, `test_rules_browser.py`, `test_006_regression.py` | Recorrido, navegador y regresión |
 
 ## 2. Funcionalidad disponible
 
-- **Administración → Contactos y canales**: alta, verificación, consentimiento, activación, vínculos
-  por caso, destino enmascarado y estados en español.
-- Verificación con código de 6 dígitos, hash persistido, expiración de 10 minutos, 3 intentos y 3
-  solicitudes por ventana.
-- **Preparar envío manual** desde una versión `ready`: manifiesto, destinatarios y confirmación.
-- Envío manual de resumen y PDF con revalidación por componente e idempotencia.
-- **Informes y notificaciones**: historial por destinatario, componente e intento, con «Aceptado por
-  Telegram» sin equivaler a entrega ni lectura.
-- Recuperación al arrancar: solicitudes en vuelo pasan a `uncertain/interrupted`.
+- **Reglas automáticas** en `/cases/{id}/notification-rules`, dentro de «Caso abierto». Una regla
+  nueva está desactivada; activarla autoriza envíos futuros que coincidan con sus condiciones.
+- Destinatarios tomados de **Administración → Contactos y canales**; condiciones y filtros sin P1–P4.
+- Confirmación de importación → evaluación durable → generación del informe → envío automático por
+  destinatario, con historial por componente.
+- Envío manual conservado; manual y automático comparten identidad y no duplican.
+- Política de síntesis `factual_only` (sin IA) o `ai_if_budget` (controles de 005).
 
-## 3. Tareas
-
-- **Completadas**: T001–T056.
-- **Pendientes**: T057–T081.
-- No se inició T057. Reglas automáticas, envío automático y recuperación automática siguen sin
-  implementar.
-
-## 4. Verificación observada
+## 3. Verificación observada
 
 | Comprobación | Resultado |
 |---|---|
-| `make check` | **842 passed, 43 deselected** |
-| Pruebas focalizadas del Corte B | **56 passed** |
-| Navegador del Corte B (contactos, integridad, incierto) | **3 passed** |
-| Navegador A + navegador B + PDF | **5 passed** |
-| Migraciones B | upgrade/downgrade OK |
-| `pre-commit run --all-files` | Todos los hooks en verde |
+| `make check` | **886 passed, 45 deselected** |
+| Pruebas del Corte C | **44 passed** |
+| Recorrido + navegador de reglas + A + B + PDF | **7 passed** |
+| Migración `b8c9d0e1f2a3` | upgrade/downgrade OK |
+| `pre-commit run --all-files` | verde |
 
-## 5. Evidencia
+## 4. Evidencia
 
-- `docs/evidencia/006-corte-b/README.md`
-- `docs/evidencia/006-corte-b/contacts-desktop.png`
-- `docs/evidencia/006-corte-b/contacts-mobile.png`
-- `docs/evidencia/006-corte-b/manual-preview-desktop.png`
-- `docs/evidencia/006-corte-b/manual-history-desktop.png`
-- `docs/evidencia/006-correcciones-corte-b/README.md` (integridad del PDF y revisión de inciertos)
-- Corte A: `docs/evidencia/006-corte-a/` y `docs/evidencia/006-correcciones-corte-a/`
+- `docs/evidencia/006-corte-c/README.md`
+- `docs/evidencia/006-corte-c/matriz-sc.md`
+- `docs/evidencia/006-corte-c/seguridad.md`
+- `docs/evidencia/006-corte-c/rules-desktop.png`, `rules-mobile.png`,
+  `automatic-history-desktop.png`
+- `docs/evidencia/006-corte-c/pdf-automatico.pdf` y `pdf-page-1.png`
+- Cortes A y B: `docs/evidencia/006-corte-a/`, `docs/evidencia/006-correcciones-corte-a/`,
+  `docs/evidencia/006-corte-b/`, `docs/evidencia/006-correcciones-corte-b/`
 
-## 6. Cómo probarlo
+## 5. Cómo probarlo
 
-1. `uv run alembic upgrade head`.
-2. `make dev` (transporte doble por defecto).
-3. Crear un caso, confirmar una importación Qualys y generar un informe **ready**.
-4. Abrir **Administración → Contactos y canales**, registrar alias y chat ficticio, pedir el código y
-   confirmarlo con el valor que registra el transporte doble; otorgar consentimiento, activar y
-   vincular al caso.
-5. Abrir el informe → **Preparar envío manual** → revisar el manifiesto → **Generar confirmación** →
-   **Confirmar y enviar**.
-6. Consultar **Informes y notificaciones** para el estado por componente.
+1. `uv run alembic upgrade head` y `make dev`.
+2. Crear un caso, confirmar una importación Qualys desde **Vulnerabilidades**.
+3. Verificar un contacto en **Contactos y canales**, otorgar consentimiento, activarlo y vincularlo.
+4. Abrir **Reglas automáticas**, guardar un borrador con `factual_only` y activarlo.
+5. Confirmar otra importación del caso: el sistema genera el informe y lo envía al destinatario.
+6. Revisar **Informes y notificaciones** (modo «Automático») y las evaluaciones en **Reglas
+   automáticas**.
 
-Sin `SECGUARD_TELEGRAM_TRANSPORT=real` y sin token, la aplicación usa el transporte doble; no se envían
-mensajes reales.
+Sin `SECGUARD_TELEGRAM_TRANSPORT=real` y sin token, la aplicación usa el transporte doble; no se
+envían mensajes reales.
 
-## 6.1 Correcciones del Corte B (2026-11-23)
+## 6. Decisiones vigentes
 
-Cuatro fallos funcionales corregidos; detalle y comandos en
-`docs/evidencia/006-correcciones-corte-b/README.md`.
+- Una sola regla activa por caso; una versión nueva sustituye a la anterior y exige reactivación.
+- La evaluación se ejecuta después del commit de confirmación; el estado durable permite recuperar
+  la misma versión por `generation_key`.
+- El manifiesto confirmado es del conjunto; cada evento guarda un manifiesto derivado con
+  `approved_recipients_sha256`. Nunca se comparan alcances distintos.
+- La política de contenido automática nunca habilita IP, nombres internos, Results ni el título del
+  caso.
+- `reason_code` de la evaluación registra `delivery_partial` o `delivery_uncertain`; los estados por
+  componente son la evidencia de entrega.
 
-- **Manifiesto por alcance**: la confirmación conserva el conjunto exacto; el evento guarda un
-  manifiesto derivado con `approved_recipients_sha256`; se comparan alcances equivalentes y la
-  revocación de un destinatario no bloquea a otro.
-- **Ejecución**: crear el evento no autoriza ejecutarlo; `prepared → requested` es atómico; un POST
-  repetido no reenvía `requested`, `uncertain` ni `accepted`; `retry_event` rechaza con
-  `uncertain_requires_review` y no toca componentes inciertos.
-- **Verificación**: intentos, bloqueo y expiración se confirman aunque la respuesta sea `422`; las
-  solicitudes fallidas cuentan para el límite; el envío no mantiene escritura abierta.
-- **PDF**: validación del hash antes de iniciar y entrega de los mismos bytes leídos una sola vez;
-  `document_render_failed` / `pdf_integrity_mismatch` bloquean sin enviar el resumen.
+## 7. Límites y pendientes reales
 
-## 7. Decisiones técnicas vigentes
+- Sin envío real de Telegram ni llamadas pagadas.
+- La conciliación explícita de resultados inciertos no tiene interfaz; el reintento ordinario la
+  rechaza.
+- SC-010 (recorrido manual cronometrado), SC-001 y SC-003 de 001 siguen sin ejecutarse y no se
+  declaran aprobadas.
+- Navegadores distintos de Chrome local y rendimiento formal: pendientes.
+- Presupuesto API no aprobado; 003 suspendida y no retomada.
 
-- `notification_events.idempotency_key = SHA-256(case_id:report_version_id:contact_id)`; el modo no
-  participa.
-- Envío manual síncrono con sesiones cortas; ninguna llamada HTTP con transacción de escritura abierta.
-- Solo versiones `ready` se listan, previsualizan o envían; el envío no regenera el informe.
-- `report_versions.status` sigue `generating|ready|failed`.
-- El token del bot vive solo en `.env`; nunca en SQLite, HTML, capturas, logs ni Git.
-- El transporte real tiene timeouts (10 s conexión / 30 s lectura) y no reintenta internamente.
-- Cada evento se enlaza a su confirmación y guarda un manifiesto de un destinatario derivado del
-  conjunto aprobado; el hash confirmado del PDF nunca se actualiza automáticamente.
-- `uncertain` no se reintenta por la ruta ordinaria; la conciliación explícita no está implementada en
-  el Corte B.
+## 8. Siguiente paso
 
-## 8. Límites y pendientes reales
-
-- No se verificó el envío real: no se usó token ni destino reales.
-- No se implementaron T057–T081: reglas automáticas, envío automático ni recuperación automática.
-- La conciliación explícita de un resultado incierto queda pendiente.
-- No hubo llamadas pagadas ni evaluación externa.
-- La aceptación visual es local (Chrome); no cubre otros navegadores.
-- La evaluación semántica humana y el rendimiento formal siguen pendientes.
-- 005 conserva sus limitaciones documentadas.
-
-## 9. Siguiente paso
-
-Revisar la evidencia de las correcciones del Corte B y decidir si se autoriza T057. No ejecutar `/speckit.implement`.
+Revisar la evidencia del Corte C y decidir el cierre de 006. No iniciar 007 ni retomar 003.

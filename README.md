@@ -70,6 +70,7 @@ humana. El escenario de demostración es educativo y no está ligado a una empre
 | Vulnerabilidades Qualys | Importar CSV validado, revisar una vista previa, confirmar instantáneas, filtrar y consultar registros | Disponible localmente |
 | Informe ejecutivo | Generar una versión inmutable desde una instantánea confirmada, revisar tarjetas y gráficas, descargar PDF e historial | Disponible localmente (Corte A) |
 | Contactos y envío manual | Registrar contactos, verificar con código, registrar consentimiento, vincular por caso, revisar un manifiesto y enviar resumen y PDF con historial e idempotencia | Disponible localmente con transporte doble (Corte B); envío real de Telegram no verificado |
+| Reglas automáticas | Configurar una regla versionada por caso y enviar el informe al confirmar una importación Qualys, con evaluación durable, revalidación e idempotencia | Disponible localmente con transporte doble (Corte C); envío real no verificado |
 | Evidencia de ejecución | Consultar modelo, configuración, pasos, fuentes, herramientas, duración, presupuesto y citas | Disponible localmente |
 | Trazabilidad externa | Enviar trazas acotadas a LangSmith y confirmarlas por lectura externa | Disponible; LangSmith es opcional |
 | Revisión humana de citas | Registrar respaldo semántico por cita con identidad declarada | Disponible; SC-003 pendiente |
@@ -77,11 +78,13 @@ humana. El escenario de demostración es educativo y no está ligado a una empre
 
 ### Evidencia de validación
 
-- Pruebas rápidas: `make check` → **842 passed**, 43 deselected (Cortes A y B de 006).
+- Pruebas rápidas: `make check` → **886 passed**, 45 deselected (Cortes A, B y C de 006).
 - Integraciones de notificaciones:
   `uv run pytest tests/acceptance/test_report_browser.py tests/acceptance/test_manual_notification_browser.py tests/integration/test_report_pdf.py`
   → **5 passed**; contactos, envío manual, integridad del PDF, estado incierto y PDF real con Chrome
   local.
+- Integraciones del Corte C: `uv run pytest tests/acceptance/test_report_notifications_journey.py tests/acceptance/test_rules_browser.py` → **2 passed**; regla, evaluación, envío automático y navegador real.
+- Pruebas del Corte C: **44 passed** (reglas, evaluación, recuperación, revalidación, cruce de modos, síntesis y regresión).
 - Pruebas focalizadas del Corte B: **56 passed** con `StubTelegramTransport`; sin red ni token real.
 - Correcciones del Corte B: manifiesto por alcance, ejecución atómica, persistencia de verificación e
   integridad del PDF (`docs/evidencia/006-correcciones-corte-b/`).
@@ -162,8 +165,10 @@ DeepSeek 6/9 y Anthropic 4/9; S08 bloqueado en externos). La evidencia está en
 006 Corte A está implementado localmente: informe ejecutivo desde una instantánea Qualys confirmada,
 vista web, PDF de 2–3 páginas e historial inmutable. 006 Corte B está implementado localmente:
 contactos, verificación por código, consentimiento, vínculo por caso, manifiesto, confirmación y envío
-manual con historial e idempotencia. El envío real de Telegram no está verificado; las reglas
-automáticas (Corte C) no están implementadas y no se declaran disponibles.
+manual con historial e idempotencia. 006 Corte C está implementado localmente: reglas versionadas por
+caso, evaluación durable tras confirmar una importación, generación con `generation_key`,
+revalidación por componente y cruce manual/automático sin duplicados. El envío real de Telegram sigue
+sin verificarse y no se declara aceptado.
 
 ```text
 FastAPI + Jinja2 + HTMX
@@ -280,6 +285,7 @@ propia, accesible por URL y con su ruta de navegación visible:
 | `/cases/{case_id}/documents` | Documentos (carga, estados, versiones, reintentos) |
 | `/cases/{case_id}/vulnerabilities` | Vulnerabilidades: formulario, preview, confirmación y snapshot |
 | `/cases/{case_id}/reports` | Informe ejecutivo: versiones, tarjetas, gráficas y descarga PDF |
+| `/cases/{case_id}/notification-rules` | Reglas automáticas: versiones, condiciones, destinatarios y evaluaciones |
 | `/cases/{case_id}/chat` | Consulta documental (preguntas, citas, revisión) |
 | `/cases/{case_id}/runs/{run_id}` | Evidencia de ejecución, desde cada respuesta |
 | `/cases/{case_id}/documents/{document_id}` | Documento con sus versiones y fragmentos |
@@ -327,6 +333,26 @@ fragmento correspondiente (del caso o del corpus público) y, cuando vienen de u
    no se envía el resumen ni el PDF y el historial muestra el motivo.
 9. El transporte predeterminado es el doble (`SECGUARD_TELEGRAM_TRANSPORT=stub`), que no usa red. El
    transporte real existe, pero no se verificó con un token ni un destino reales.
+
+### Reglas automáticas
+
+1. Verificá y vinculá los contactos desde **Contactos y canales**; la regla los elige, no vuelve a
+   pedir sus datos.
+2. Abrí **Reglas automáticas** en el caso, elegí destinatarios, condiciones y filtros, política de
+   contenido y `synthesis_policy`, y declarí el responsable. Guardar crea un **borrador desactivado**.
+3. Pulsá **Activar regla**: es una autorización previa solo para envíos futuros que coincidan con esas
+   condiciones. Cambiar destinatarios, condiciones o contenido crea una versión nueva y exige
+   reactivación; **Desactivar regla** impide nuevas entregas.
+4. Cuando se confirma una importación Qualys del caso, se crea una evaluación durable, se genera el
+   informe (o se recupera la misma versión por `generation_key`) y se envía a cada destinatario de la
+   regla. Vista previa, staging, rechazo y cancelación no generan entregas.
+5. La revalidación por componente exige regla activa, destinatario habilitado, manifiesto vigente e
+   integridad del PDF. Si algo cambia entre el resumen y el PDF, se conserva lo aceptado y lo
+   pendiente queda omitido con motivo.
+6. **Informes y notificaciones** identifica el modo «Automático» y la regla aplicada; no se presenta
+   como revisión humana individual.
+7. `factual_only` no llama a ningún proveedor de IA. `ai_if_budget` reutiliza los controles de 005 y,
+   sin autorización, cae a informe factual.
 
 ### Consulta y revisión humana
 
@@ -557,7 +583,7 @@ se prueba con dobles y con una traza real si hay credenciales.
 ## Aceptación y demo
 
 ```bash
-make check            # lint, formato y 842 pruebas rápidas
+make check            # lint, formato y 886 pruebas rápidas
 make test-integration # integraciones existentes; pueden requerir Ollama/Qdrant
 make demo-prepare     # storage/demo: migraciones + corpus + dataset sintético
 make demo             # arranca storage/demo en 127.0.0.1:8000

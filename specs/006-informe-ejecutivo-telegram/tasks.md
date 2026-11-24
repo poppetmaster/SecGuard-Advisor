@@ -414,101 +414,101 @@ versión y no duplica; con la regla desactivada, cero envíos.
 
 ### Migración y servicios de reglas
 
-- [ ] T057 [US3] Crear la migración `alembic/versions/<rev>_add_notification_rules.py` y actualizar `src/secguard_advisor/db/models.py`.
+- [X] T057 [US3] Crear la migración `alembic/versions/<rev>_add_notification_rules.py` y actualizar `src/secguard_advisor/db/models.py`.
   - Depende de: T035.
   - Comprobación: crea `notification_rules`, `notification_rule_contacts` y `notification_rule_evaluations`; `Unique(case_id, version)`, `Unique(rule_id, import_id)`, `status IN ('draft','active','disabled','superseded')`, `trigger_type='qualys_import_confirmed'`; `notification_rule_evaluations.generation_key` String(64) UNIQUE no nulo; `report_version_id` FK `report_versions.id`; no crea tablas de eventos (ya existen en B).
   - Evidencia: revisión Alembic, upgrade/downgrade; T057 implementa y crea `tests/unit/test_notification_rules_migration.py` con `generation_key`.
 
-- [ ] T058 [P] [US3] Implementar reglas versionadas en `src/secguard_advisor/notifications/rules.py`.
+- [X] T058 [P] [US3] Implementar reglas versionadas en `src/secguard_advisor/notifications/rules.py`.
   - Depende de: T057.
   - Comprobación: nueva regla `draft` desactivada; activar exige destinatarios verificados, consentidos y vinculados, autor y hash; cambiar destinatarios/condiciones/política crea versión nueva y exige reactivación; desactivar bloquea.
   - Evidencia: cubierto por T066 (`test_notification_rules.py`); T058 no crea el archivo.
 
-- [ ] T059 [P] [US3] Implementar la evaluación durable en `src/secguard_advisor/notifications/evaluations.py`.
+- [X] T059 [P] [US3] Implementar la evaluación durable en `src/secguard_advisor/notifications/evaluations.py`.
   - Depende de: T057.
   - Comprobación: `Unique(rule_id, import_id)`; estados `pending|claimed|done|skipped|failed`; `report_version_id` se fija al generar y no se sustituye; `reason_code`/`error_code` acotados.
   - Evidencia: cubierto por T067 (`test_rule_evaluation.py`); T059 no crea el archivo.
 
-- [ ] T060 [US3] Conectar la confirmación de importación con el encolado en `src/secguard_advisor/vulnerabilities/service.py` y `src/secguard_advisor/notifications/evaluations.py`.
+- [X] T060 [US3] Conectar la confirmación de importación con el encolado en `src/secguard_advisor/vulnerabilities/service.py` y `src/secguard_advisor/notifications/evaluations.py`.
   - Depende de: T059.
   - Comprobación: la confirmación crea evaluaciones para reglas activas del caso en la misma transacción; staging/rechazo/cancelación/vista previa no encolan; una importación idéntica no duplica.
   - Evidencia: cubierto por T067 (`test_import_rule_enqueue.py`); T060 no crea el archivo.
 
-- [ ] T061 [US3] Extender el ejecutor para reglas, `generation_key` y retención de versión en `src/secguard_advisor/notifications/executor.py`.
+- [X] T061 [US3] Extender el ejecutor para reglas, `generation_key` y retención de versión en `src/secguard_advisor/notifications/executor.py`.
   - Depende de: T041, T058, T059.
   - Comprobación: usa `generation_key = auto:<evaluation.id>`; crea o recupera la versión con `INSERT ... ON CONFLICT(generation_key) DO NOTHING` y lectura posterior; si el proceso cae antes de guardar `report_version_id`, el reintento recupera la versión; si cae después, reutiliza versión y eventos; no crea otra versión para eludir idempotencia; llama a Telegram fuera de transacción.
   - Evidencia: cubierto por T068 (`test_rule_recovery.py`, `test_rule_executor.py`, `test_rule_generation_crash.py`).
 
-- [ ] T062 [US3] Revalidar regla, consentimiento, destinatarios y manifiesto **antes de cada componente** en `src/secguard_advisor/notifications/delivery.py` y `src/secguard_advisor/notifications/rules.py`.
+- [X] T062 [US3] Revalidar regla, consentimiento, destinatarios y manifiesto **antes de cada componente** en `src/secguard_advisor/notifications/delivery.py` y `src/secguard_advisor/notifications/rules.py`.
   - Depende de: T061.
   - Comprobación: antes del resumen y del PDF; regla activa y versión vigente; contactos verificados/consentidos/vinculados; manifiesto recalculado coincide; si algo cambió, conserva el componente aceptado y marca los restantes `skipped` con motivo y cero llamadas.
   - Evidencia: cubierto por T069 (`test_rule_revalidation.py`), que incluye revocación entre componentes.
 
-- [ ] T063 [US3] Implementar recuperación y cruce de modos sin duplicados en `src/secguard_advisor/notifications/executor.py` y `src/secguard_advisor/notifications/delivery.py`.
+- [X] T063 [US3] Implementar recuperación y cruce de modos sin duplicados en `src/secguard_advisor/notifications/executor.py` y `src/secguard_advisor/notifications/delivery.py`.
   - Depende de: T061, T062.
   - Comprobación: reinicio reutiliza versión y eventos; timeout → `uncertain` sin reintento automático; manual/automático comparten `idempotency_key`; componente aceptado no se reenvía.
   - Evidencia: cubierto por T070 (`test_cross_mode_delivery.py`) y T068 (`test_rule_recovery.py`); T063 no crea los archivos.
 
 ### Rutas y UI
 
-- [ ] T064 [US3] Crear rutas de reglas en `src/secguard_advisor/web/routes/notification_rules.py` e incluirlas en `src/secguard_advisor/web/app.py`.
+- [X] T064 [US3] Crear rutas de reglas en `src/secguard_advisor/web/routes/notification_rules.py` e incluirlas en `src/secguard_advisor/web/app.py`.
   - Depende de: T058, T060.
   - Comprobación: listar/crear/activar/desactivar; crear no activa; activar valida; cambios exigen nueva versión; 422/409 claros; no envía en GET.
   - Evidencia: cubierto por T066 (`test_rule_routes.py`); T064 no crea el archivo.
 
-- [ ] T065 [P] [US3] Crear plantillas de reglas en `src/secguard_advisor/web/templates/notifications/_rules.html` y `_rule_form.html`.
+- [X] T065 [P] [US3] Crear plantillas de reglas en `src/secguard_advisor/web/templates/notifications/_rules.html` y `_rule_form.html`.
   - Depende de: T064.
   - Comprobación: caso, destinatarios, disparador, condiciones, contenido, detalle, `synthesis_policy`, autor, versión, estado y fechas; desactivada por defecto; advertencia de autorización previa; responsive.
   - Evidencia: cubierto por T066/T072 (captura y renderizado).
 
 ### Pruebas del Corte C
 
-- [ ] T066 [P] [US3] Escribir `tests/unit/test_notification_rules.py` y `tests/contract/test_rule_routes.py`; T066 es dueña de ambos y T058/T064 no los crean.
+- [X] T066 [P] [US3] Escribir `tests/unit/test_notification_rules.py` y `tests/contract/test_rule_routes.py`; T066 es dueña de ambos y T058/T064 no los crean.
   - Depende de: T058, T064.
   - Comprobación: draft por defecto; activación válida; cambio exige reactivación; desactivación; rutas y códigos.
   - Evidencia: pytest y captura de estados.
 
-- [ ] T067 [P] [US3] Escribir `tests/unit/test_rule_evaluation.py` y `tests/integration/test_import_rule_enqueue.py`; T067 es dueña de ambos y T059/T060 no los crean.
+- [X] T067 [P] [US3] Escribir `tests/unit/test_rule_evaluation.py` y `tests/integration/test_import_rule_enqueue.py`; T067 es dueña de ambos y T059/T060 no los crean.
   - Depende de: T059, T060.
   - Comprobación: solo importación confirmada y coincidente; staging/rechazo/cancelación/vista previa cero; duplicado no reevalúa; encolado en la misma transacción.
   - Evidencia: pytest y consulta a `notification_rule_evaluations`.
 
-- [ ] T068 [P] [US3] Escribir `tests/unit/test_rule_recovery.py`, `tests/unit/test_rule_executor.py` y `tests/unit/test_rule_generation_crash.py`.
+- [X] T068 [P] [US3] Escribir `tests/unit/test_rule_recovery.py`, `tests/unit/test_rule_executor.py` y `tests/unit/test_rule_generation_crash.py`.
   - Depende de: T061.
   - Comprobación: reinicio reutiliza `generation_key` y `report_version_id`; interrupción **antes de guardar el vínculo** recupera la versión por la clave; interrupción **después del vínculo** reutiliza versión y eventos; no crea versión nueva; no reenvía aceptados; `uncertain` no se reintenta automáticamente.
   - Evidencia: pytest con dos arranques simulados, conteo de versiones/eventos y prueba de los dos puntos de interrupción; cubre T061.
 
-- [ ] T069 [P] [US3] Escribir `tests/unit/test_rule_revalidation.py`.
+- [X] T069 [P] [US3] Escribir `tests/unit/test_rule_revalidation.py`.
   - Depende de: T062.
   - Comprobación: regla desactivada, contacto revocado, consentimiento retirado, vínculo eliminado o manifiesto alterado → cero llamadas y motivo registrado; revocación entre resumen y PDF conserva el resumen aceptado y bloquea el documento.
   - Evidencia: pytest y estados `partial`/`skipped`; cubre T062.
 
-- [ ] T070 [P] [US3] Escribir `tests/unit/test_cross_mode_delivery.py`.
+- [X] T070 [P] [US3] Escribir `tests/unit/test_cross_mode_delivery.py`.
   - Depende de: T063.
   - Comprobación: manual y automático para misma versión/destinatario reutilizan evento; no duplican; el cruce queda en evidencia.
   - Evidencia: pytest y conteo de eventos/componentes.
 
-- [ ] T071 [P] [US3] Ampliar `tests/unit/test_automatic_synthesis_policy.py` sobre `test_report_synthesis.py`.
+- [X] T071 [P] [US3] Ampliar `tests/unit/test_automatic_synthesis_policy.py` sobre `test_report_synthesis.py`.
   - Depende de: T021, T061, T062.
   - Comprobación: `factual_only` no llama a IA; `ai_if_budget` sin reserva no llama; con reserva registra `Run(kind='report')` y costo; no hay gasto recurrente; reutiliza las validaciones de `report-synthesis-v1` sin duplicarlas.
   - Evidencia: pytest con doble de proveedor y `ai_requests`; amplía T021.
 
-- [ ] T072 [US3] Escribir `tests/acceptance/test_report_notifications_journey.py`.
+- [X] T072 [US3] Escribir `tests/acceptance/test_report_notifications_journey.py`.
   - Depende de: T055, T066–T071.
   - Comprobación: recorrido A → B → C con datos ficticios; regla activa, importación confirmada, informe, envío automático, historial y reinicio; sin red externa.
   - Evidencia: pytest y registro del transporte doble.
 
-- [ ] T073 [US3] Escribir `tests/acceptance/test_006_regression.py` y ejecutar `make check`.
+- [X] T073 [US3] Escribir `tests/acceptance/test_006_regression.py` y ejecutar `make check`.
   - Depende de: T072.
   - Comprobación: 001–005 siguen pasando; navegación de escritorio/móvil; sin regresiones en chat, documentos, vulnerabilidades, IA y Qdrant; externas siguen omitidas sin autorización.
   - Evidencia: `make check`, integraciones afectadas y salida de pytest.
 
-- [ ] T074 [US4] Escribir la matriz de aceptación SC-001–SC-012 en `docs/evidencia/006-corte-c/matriz-sc.md`.
+- [X] T074 [US4] Escribir la matriz de aceptación SC-001–SC-012 en `docs/evidencia/006-corte-c/matriz-sc.md`.
   - Depende de: T072, T073.
   - Comprobación: cada SC tiene escenario, comando, resultado y evidencia; los no ejecutados se declaran pendientes (envío real, llamadas pagadas).
   - Evidencia: matriz revisada y enlaces.
 
-- [ ] T075 [US3] Documentar el Corte C en `docs/evidencia/006-corte-c/README.md` y actualizar `docs/planificacion/006-ultimo-resultado.md`.
+- [X] T075 [US3] Documentar el Corte C en `docs/evidencia/006-corte-c/README.md` y actualizar `docs/planificacion/006-ultimo-resultado.md`.
   - Depende de: T074.
   - Comprobación: incluye reglas, versión retenida, recuperación, cruce de modos, regresión y pendientes.
   - Evidencia: documento revisado.
@@ -519,32 +519,32 @@ versión y no duplica; con la regla desactivada, cero envíos.
 
 ## Phase 6: Polish y cierre documental
 
-- [ ] T076 [P] Actualizar `docs/planificacion/handoff-006.md` con estado final de los tres cortes.
+- [X] T076 [P] Actualizar `docs/planificacion/handoff-006.md` con estado final de los tres cortes.
   - Depende de: T075.
   - Comprobación: rutas, decisiones, verificaciones, pendientes reales y comandos reproducibles.
   - Evidencia: handoff revisado.
 
-- [ ] T077 Actualizar `README.md` y `AGENTS.md` con el estado real de 006.
+- [X] T077 Actualizar `README.md` y `AGENTS.md` con el estado real de 006.
   - Depende de: T076.
   - Comprobación: no se presenta Telegram, PDF ni reglas como implementados antes de su aceptación; se documentan Node/Playwright y límites.
   - Evidencia: diff revisado.
 
-- [ ] T078 [P] Revisar seguridad y privacidad en `docs/evidencia/006-corte-c/seguridad.md`.
+- [X] T078 [P] Revisar seguridad y privacidad en `docs/evidencia/006-corte-c/seguridad.md`.
   - Depende de: T075.
   - Comprobación: token fuera de SQLite/UI/logs; chat no completo; sin IP/nombres internos/Results; LangSmith solo metadatos; errores sin secretos; aislamiento por caso.
   - Evidencia: checklist firmada por revisión local y pruebas citadas.
 
-- [ ] T079 [P] Verificar que no se introdujo P1–P4, no se retomó 003 y que Fixed es antecedente histórico en `src/secguard_advisor/reports/` y `src/secguard_advisor/web/templates/`.
+- [X] T079 [P] Verificar que no se introdujo P1–P4, no se retomó 003 y que Fixed es antecedente histórico en `src/secguard_advisor/reports/` y `src/secguard_advisor/web/templates/`.
   - Depende de: T075.
   - Comprobación: búsqueda de `P1`–`P4` en código/UI de 006 sin resultados funcionales; `fixed` separado de pendientes; sin etiquetas de prioridad.
   - Evidencia: `rg` y revisión de plantillas.
 
-- [ ] T080 Ejecutar la verificación final reproducible con `Makefile` y `alembic/versions/`.
+- [X] T080 Ejecutar la verificación final reproducible con `Makefile` y `alembic/versions/`.
   - Depende de: T076–T079.
   - Comprobación: `make check` verde; integraciones afectadas verdes; externas omitidas; `uv run alembic upgrade head` en base temporal; sin envíos reales ni llamadas pagadas.
   - Evidencia: salida completa y fecha.
 
-- [ ] T081 Cerrar la documentación de pendientes reales en `docs/planificacion/006-ultimo-resultado.md`.
+- [X] T081 Cerrar la documentación de pendientes reales en `docs/planificacion/006-ultimo-resultado.md`.
   - Depende de: T080.
   - Comprobación: se listan gate Playwright/Chrome, top 5 confirmado, título sensible, respaldo documental, envío real y presupuesto; nada se declara aceptado sin evidencia.
   - Evidencia: documento final revisado.
