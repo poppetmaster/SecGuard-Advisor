@@ -180,12 +180,14 @@ responsable, y que no se ejecutó ninguna llamada pagada ni envío real.
 - **FR-001**: El sistema MUST ofrecer una instancia de demostración separada, persistente entre
   reinicios y claramente identificada, con raíz de almacenamiento propia.
 - **FR-002**: La preparación de la instancia MUST ser reproducible e idempotente, con documentos
-  públicos o ficticios y un CSV Qualys ficticio. MUST validar la raíz resuelta y el marcador de
-  instancia **antes** de ejecutar Alembic, crear la base o escribir datos, y MUST rechazar
-  `storage/`, sus descendientes y cualquier base existente ajena a 007.
+  públicos o ficticios y un CSV Qualys ficticio. MUST validar raíz e identidad en modo **solo
+  lectura**, inicializar el marcador de la instancia autorizada **después** de validar y **antes** de
+  Alembic, y solo entonces migrar y preparar datos. MUST rechazar `storage/`, sus descendientes y
+  cualquier base existente ajena a 007, sin escribir en ellas.
 - **FR-003**: La preparación MUST NOT modificar `storage/`, `storage/demo` ni otras bases existentes.
-- **FR-004**: La instancia MUST conservar caso, documentos, instantáneas, versiones, contactos, reglas,
-  eventos y evaluaciones después de un reinicio.
+- **FR-004**: La instancia MUST conservar caso, documentos, conversación (mensajes y checkpoints),
+  instantáneas, versiones de informe y PDF, contactos, reglas, eventos y evaluaciones después de un
+  reinicio.
 - **FR-005**: La instancia MUST identificarse como escenario educativo y no contener datos privados de
   una empresa real. Su configuración MUST fijar explícitamente Ollama con el modelo local vigente y el
   transporte de Telegram `stub`, persistida en la nueva instancia; MUST NOT heredar un proveedor
@@ -292,8 +294,9 @@ responsable, y que no se ejecutó ninguna llamada pagada ni envío real.
   etiqueta como humana o automatizada, sin convertir el ensayo en una nueva aprobación obligatoria.
 - **SC-002**: La preparación de la instancia produce cero cambios en `storage/`, `storage/demo` y otras
   bases existentes.
-- **SC-003**: Tras un reinicio se conserva el 100 % del caso, documentos, instantáneas, versiones,
-  contactos, reglas, eventos y evaluaciones de la demostración.
+- **SC-003**: Tras un reinicio se conserva el 100 % del caso, documentos y fragmentos, conversación
+  (mensajes y checkpoints), instantáneas, versiones de informe y PDF, contactos, reglas, eventos y
+  evaluaciones de la demostración.
 - **SC-004**: El 100 % de los escenarios de garantía (aislamiento, Qdrant caído, sin coincidencias,
   revocación, resultado incierto, pendientes sin duplicados) produce el resultado esperado y queda
   registrado.

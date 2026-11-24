@@ -83,6 +83,35 @@
 - [x] El recorrido define importación y regla concretas para envío manual, regla coincidente y regla sin
       coincidencias, conservando la evidencia de la evaluación omitida.
 
+## Correction Batch (2026-11-24)
+
+- [x] `--validate` es estrictamente de solo lectura; `--init-marker` es la primera escritura, después
+      de validar y antes de Alembic; la base 007 creada por Alembic se acepta (FR-002).
+- [x] La interfaz de configuración de IA y el panel de consumo tienen comprobación explícita con
+      cobertura existente: tres proveedores, modelo, solicitudes, tokens, latencia, costo, estados no
+      disponibles y ausencia de claves (FR-016–FR-019, SC-008).
+- [x] La persistencia tras reinicio incluye documentos y fragmentos, conversación, instantáneas,
+      versiones y PDF, contactos, reglas, eventos y evaluaciones (FR-004, SC-003).
+- [x] La exportación y revisión visual definitivas del PDF ocurren después de la matriz y de la última
+      edición de la guía (FR-027–FR-031, SC-005).
+- [x] El mapa de cobertura incluye FR-042, FR-043 y FR-044 con tareas concretas.
+- [x] No se exige un número mínimo de páginas; se comprueban contenido, imágenes cargadas, diagrama y
+      legibilidad (FR-044, SC-005).
+- [x] `T001` conserva `storage/` ignorado y agrega `demo-007/`; el handoff reconoce que las tareas ya
+      existen.
+
+## Final Validation Batch (2026-11-24)
+
+- [x] N1: el SHA-256 identifica el PDF final revisado y se registra también el de la guía usada; no se
+      exige igualdad binaria entre renderizados; una regeneración exige verificar el nuevo artefacto y
+      actualizar ambos hashes y la evidencia.
+- [x] N2: el target no crea la raíz con `mkdir` antes de `--validate`; `--init-marker` crea la raíz
+      después de validar.
+- [x] N3: B3 se limita a guía base, arquitectura y herramienta; el PDF final se revisa en B4.
+- [x] N4: T011 tiene una sola evidencia consolidada.
+- [x] N5: FR-035–FR-040 tienen tareas concretas en el mapa de cobertura.
+- [x] N6: la lectura de la rúbrica fija un método local de solo lectura.
+
 ## Notes
 
 - Los nombres de componentes ya adoptados por el proyecto (Qdrant, Ollama, DeepSeek, Claude, Telegram,

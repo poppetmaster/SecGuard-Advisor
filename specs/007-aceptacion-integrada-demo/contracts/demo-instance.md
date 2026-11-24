@@ -22,11 +22,14 @@ imprimen, no se escriben en SQLite y no forman parte de la evidencia.
 
 Prepara o repara la instancia de forma idempotente:
 
-1. valida raíz y marcador con `scripts/prepare_demo_007.py --validate` (antes de Alembic);
-2. crea `demo-007/` y el marcador si la raíz es nueva;
+1. valida raíz e identidad con `scripts/prepare_demo_007.py --validate` (estrictamente de solo
+   lectura: no crea directorios, base ni marcador);
+2. inicializa el marcador con `scripts/prepare_demo_007.py --init-marker` (primera escritura, solo
+   después de validar; no-op si el marcador ya es válido);
 3. exige `data/corpus/manifest.json` y `originals/` (si faltan, sale con código 2);
 4. ejecuta `alembic upgrade head` con la raíz de la demo;
-5. ejecuta `scripts/prepare_demo_007.py` (validación, seed, documentos, contacto y corpus).
+5. ejecuta `scripts/prepare_demo_007.py` (revalida, exige marcador, seed, documentos, contacto y
+   corpus; acepta la base creada por Alembic).
 
 **Salida esperada**: una línea con `instance_id`, ruta de la instancia, id del caso general, alias del
 contacto, cantidad de documentos, fragmentos y resultados del corpus. Código 0 si todo está listo; 2
@@ -59,11 +62,15 @@ Ejecuta `scripts/render_guide.py` y escribe
   `img.complete && img.naturalWidth > 0` para todas; no se supone que `file://` baste.
 - Salida: PDF A4 con imágenes y diagramas; código 0 si se genera, 2 si falta una imagen, 3 si falta
   Chrome/Playwright.
+- El SHA-256 registrado identifica el PDF final efectivamente revisado; se registra también el de la
+  guía usada. No se exige igualdad binaria entre renderizados independientes; una regeneración
+  posterior exige verificar el nuevo artefacto y actualizar ambos hashes y la evidencia.
 
 ## 3. Guardas de seguridad
 
-- La preparación **falla antes de Alembic o de cualquier escritura** si la raíz resuelta es `storage/`,
-  cualquier descendiente de `storage/`, `storage/demo` o una raíz no vacía sin marcador 007 válido.
+- `--validate` no escribe. `--init-marker` es la primera escritura y **falla** si la raíz resuelta es
+  `storage/`, cualquier descendiente de `storage/`, `storage/demo` o una raíz no vacía sin marcador 007
+  válido. La preparación posterior acepta una base 007 creada por Alembic cuando el marcador coincide.
 - La verificación de aislamiento usa rutas temporales y comparación de archivos/datos; no se usa
   `git status` como prueba.
 - El marcador `instance.json` debe coincidir con `SECGUARD_INSTANCE_ID`; si no, no se escribe nada.
@@ -74,7 +81,8 @@ Ejecuta `scripts/render_guide.py` y escribe
 
 ## 4. Criterios de aceptación del contrato
 
-1. `make demo-007-prepare` dos veces produce los mismos conteos y no duplica registros.
+1. `make demo-007-prepare` dos veces produce los mismos conteos y no duplica registros; una raíz nueva
+   pasa por `--validate` → `--init-marker` → Alembic → preparación sin rechazar su propia base.
 2. `demo-007/` existe y `storage/`/`storage/demo` no cambian.
 3. `make demo-007` sirve la interfaz en `127.0.0.1:8001` con la instancia `demo007`.
 4. `make guide-pdf` genera un PDF con todas las imágenes referenciadas.

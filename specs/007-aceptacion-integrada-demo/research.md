@@ -32,7 +32,8 @@ No se implementó código en esta fase.
 ## 3. Preparación idempotente reutilizando servicios
 
 - **Decisión**: un módulo `src/secguard_advisor/seed/demo_007.py` y un CLI delgado
-  `scripts/prepare_demo_007.py` con `--validate` ejecutado **antes** de Alembic, que:
+  `scripts/prepare_demo_007.py` con `--validate` (solo lectura) e `--init-marker` (primera escritura,
+  tras validar y antes de Alembic), que:
   1. reutiliza `seed_demo` para el caso de IA y el dataset sintético (segundo caso para aislamiento);
   2. crea o recupera el **caso general** por título fijo;
   3. ingesta los documentos ficticios generales con `ingest_document` (idempotente por
@@ -40,8 +41,9 @@ No se implementó código en esta fase.
   4. aprovisiona un contacto de demostración y su vínculo;
   5. ingesta el corpus público con `ingest_public_corpus_locked` y el índice de la instancia.
 - **Rationale**: todas las piezas ya existen y son idempotentes; no se agregan tablas ni rutas de
-  producto. La guarda de raíz/marcador se ejecuta antes de crear la base o escribir, para no adoptar
-  una base ajena ni tocar `storage/`.
+  producto. La guarda de raíz/marcador se ejecuta antes de crear la base o escribir; `--init-marker`
+  es la primera escritura autorizada y ocurre antes de Alembic, para no adoptar una base ajena ni tocar
+  `storage/`.
 - **Alternativas**: preparar todo desde la interfaz (requiere códigos y pasos manuales), un script que
   duplique la lógica de ingesta (redundante y riesgoso).
 

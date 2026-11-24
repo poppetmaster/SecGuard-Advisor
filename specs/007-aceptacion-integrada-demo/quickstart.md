@@ -23,7 +23,8 @@ versiona. No se necesita token de Telegram: la demo usa el transporte simulado.
 make demo-007-prepare
 ```
 
-Esperado:
+El target ejecuta, en este orden: validación de solo lectura (`--validate`), inicialización del
+marcador (`--init-marker`), migraciones y preparación. Esperado:
 
 - crea `demo-007/` (ignorado por Git) con `instance.json`, SQLite, checkpoints y reportes;
 - imprime `instance_id=demo007`, la ruta, el id del caso general, el alias del contacto y los conteos;
@@ -101,6 +102,9 @@ aislamiento; sin llamadas externas.
 
 ## 7. Exportar la guía a PDF
 
+La exportación definitiva se hace **después** de incorporar la matriz de rúbrica y cualquier cambio de
+la guía.
+
 ```bash
 make guide-pdf
 ```
@@ -114,7 +118,10 @@ Salida: `docs/presentacion/Guia_Estudio_y_Demo_SecGuard_Advisor.pdf`.
 
 El script incrusta las imágenes, ejecuta una preflight de Chrome que exige `img.complete &&
 img.naturalWidth > 0` y falla si falta una imagen. Verificar: abrir el PDF y comprobar que las imágenes
-y el diagrama se ven legibles, y que aparecen los guiones de 60 segundos y 15 minutos.
+y el diagrama se ven legibles, y que aparecen los guiones de 60 segundos y 15 minutos. Registrar el
+SHA-256 del PDF revisado y de la guía usada: identifican el artefacto final, no prometen que dos
+renderizados sean binariamente iguales. Si se regenera, revisar el nuevo PDF y actualizar ambos hashes
+y la evidencia.
 
 ## 8. Pruebas externas (documentadas, no ejecutadas)
 

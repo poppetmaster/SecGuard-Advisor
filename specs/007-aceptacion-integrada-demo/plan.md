@@ -86,7 +86,7 @@ specs/007-aceptacion-integrada-demo/
     └── requirements.md
 ```
 
-`tasks.md` se genera en `/speckit.tasks`, no en este paso.
+`tasks.md` ya existe; este plan no lo regenera.
 
 ### Source Code (repository root)
 
@@ -137,9 +137,12 @@ Cuatro bloques con resultado visible y comprobación concreta; no se fragmentan 
 ### B1 — Instancia de demostración y preparación reproducible
 
 **Resultado**
-- `src/secguard_advisor/seed/demo_007.py` y `scripts/prepare_demo_007.py`.
+- `src/secguard_advisor/seed/demo_007.py` y `scripts/prepare_demo_007.py` con `--validate` (solo
+  lectura) e `--init-marker` (primera escritura, antes de Alembic). El target no crea la raíz con
+  `mkdir` antes de validar.
 - `demo-007-prepare`, `demo-007`, `demo-007-status` en el Makefile; `demo-007/` en `.gitignore`.
-- Marcador `instance.json`; guardas contra `storage/` y `storage/demo`.
+- Marcador `instance.json`; guardas contra `storage/`, sus descendientes y bases ajenas; la base 007
+  creada por Alembic se acepta.
 - Caso general, documentos ficticios, contacto verificado y corpus público.
 
 **Comprobaciones**
@@ -164,32 +167,36 @@ Cuatro bloques con resultado visible y comprobación concreta; no se fragmentan 
 - Sin duplicados de versión, evento o evaluación.
 - La duración del test se registra como **automatizada**; el ensayo humano queda como recomendado.
 
-### B3 — Guía, arquitectura y PDF
+### B3 — Guía base, arquitectura y herramienta de PDF
 
 **Resultado**
-- Guía actualizada con arquitectura implementada, 60 s, 15 min, datos/evidencia/costos y límites.
+- Guía actualizada (sin la matriz de rúbrica) con arquitectura implementada, 60 s, 15 min,
+  datos/evidencia/costos y límites.
 - `docs/presentacion/imagenes/14-arquitectura.svg` y `.png` (fondo claro) en lugar del bloque Mermaid.
 - `scripts/render_guide.py`, `make guide-pdf` y `markdown-it-py` en `dev`.
-- PDF regenerado con imágenes relativas, incrustadas como `data:` URI o con base válida, y preflight de
-  Chrome que exige `img.complete && img.naturalWidth > 0`.
 
 **Comprobaciones**
 - Todas las imágenes referenciadas existen y son relativas.
-- `tests/integration/test_guide_pdf.py`: PDF generado, páginas y cantidad de imágenes esperadas,
-  encabezados clave presentes; una imagen rota hace fallar la exportación.
+- `tests/integration/test_guide_pdf.py`: PDF generado, contenido, imagen/diagrama y encabezados clave;
+  una imagen rota hace fallar la exportación. Sin umbral artificial de páginas.
 - La preflight de Chrome confirma que todas las imágenes cargaron antes de imprimir.
-- Revisión visual de 1–2 páginas y del diagrama.
+- El PDF definitivo se genera después de la matriz (B4), no aquí.
 
-### B4 — Matriz, pruebas externas y cierre documental
+### B4 — Matriz, PDF final, pruebas externas y cierre documental
 
 **Resultado**
-- Matriz breve de problema, datos, evidencia, costos y rúbrica en la guía y en la evidencia.
+- Matriz breve de problema, datos, evidencia, costos y rúbrica en la guía y en la evidencia, leída de
+  la rúbrica original disponible.
+- PDF definitivo regenerado y revisado **después** de la matriz y de la última edición de la guía.
 - `docs/evidencia/007-aceptacion-integrada-demo/README.md` con comandos, resultados, capturas y límites.
 - `pruebas-externas.md` con requisitos de autorización, presupuesto y destinatario.
 - `007-ultimo-resultado.md` y `handoff-007.md` actualizados.
 
 **Comprobaciones**
 - Cada fila de la matriz declara comprobado, parcial, pendiente o futuro con evidencia o límite.
+- El PDF final contiene la matriz y el diagrama; se revisa visualmente y se registran los SHA-256 del
+  artefacto revisado y de la guía usada. Si se regenera, se verifica el nuevo PDF y se actualizan
+  ambos hashes y la evidencia; no se exige igualdad binaria entre renderizados independientes.
 - 0 llamadas pagadas y 0 envíos reales; declarado explícitamente.
 - `make check`, `pre-commit` y PDF en verde; migraciones sin cambios.
 
