@@ -5,7 +5,7 @@
 SHELL := /bin/bash
 
 .DEFAULT_GOAL := help
-.PHONY: help install assets dev demo demo-prepare corpus seed-demo qdrant-up qdrant-down qdrant-health qdrant-rebuild import-evaluation lint format format-check test test-integration test-external check clean
+.PHONY: help install assets dev demo demo-prepare demo-007 demo-007-prepare demo-007-status guide-pdf corpus seed-demo qdrant-up qdrant-down qdrant-health qdrant-rebuild import-evaluation lint format format-check test test-integration test-external check clean
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -32,6 +32,25 @@ demo-prepare: ## Prepara storage/demo: migraciones, corpus público y dataset si
 
 demo: demo-prepare ## Prepara y arranca la demostración sobre storage/demo
 	SECGUARD_STORAGE_DIR="$(DEMO_STORAGE)" uv run uvicorn --factory secguard_advisor.web.app:create_app --host 127.0.0.1 --port 8000 --workers 1
+
+DEMO_007_STORAGE := $(CURDIR)/demo-007
+DEMO_007_ENV = SECGUARD_STORAGE_DIR="$(DEMO_007_STORAGE)" SECGUARD_INSTANCE_ID=demo007 SECGUARD_TELEGRAM_TRANSPORT=stub SECGUARD_GENERATION_PROVIDER=ollama SECGUARD_GENERATION_MODEL=qwen3.5:9b
+
+demo-007-prepare: ## Prepara demo-007: validación, marcador, migraciones, corpus y datos
+	@if [ ! -f data/corpus/manifest.json ]; then echo "faltan el manifiesto o los originales del corpus; ejecutá make corpus una vez"; exit 2; fi
+	$(DEMO_007_ENV) uv run python scripts/prepare_demo_007.py --validate
+	$(DEMO_007_ENV) uv run python scripts/prepare_demo_007.py --init-marker
+	$(DEMO_007_ENV) uv run alembic upgrade head
+	$(DEMO_007_ENV) uv run python scripts/prepare_demo_007.py
+
+demo-007: demo-007-prepare ## Prepara y arranca la demo 007 en 127.0.0.1:8001
+	$(DEMO_007_ENV) uv run uvicorn --factory secguard_advisor.web.app:create_app --host 127.0.0.1 --port 8001 --workers 1
+
+demo-007-status: ## Muestra el estado de demo-007 sin modificarlo
+	$(DEMO_007_ENV) uv run python scripts/prepare_demo_007.py --status
+
+guide-pdf: ## Exporta la guía de estudio y demo a PDF local
+	uv run python scripts/render_guide.py
 
 corpus: ## Descarga y verifica el corpus oficial
 	uv run python scripts/fetch_corpus.py

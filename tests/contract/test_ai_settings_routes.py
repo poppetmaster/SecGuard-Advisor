@@ -68,6 +68,7 @@ def test_first_load_without_saved_configuration(tmp_path: Path) -> None:
     assert response.status_code == 200
     assert "Configuración de IA" in response.text
     assert "Local — Ollama" in response.text
+    assert "Claude — Anthropic" in response.text
     assert "qwen3.5:9b" in response.text
     assert "No verificada" in response.text
     assert "Guardar configuración" in response.text

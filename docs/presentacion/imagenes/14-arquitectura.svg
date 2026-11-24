@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" font-family="Helvetica, Arial, sans-serif">
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="40" y="42" font-size="24" font-weight="700" fill="#0f172a">SecGuard Advisor — arquitectura implementada</text>
+  <text x="40" y="66" font-size="13" fill="#475569">Monolito modular local · SQLite es la fuente de verdad · Qdrant es un índice derivado</text>
+
+  <!-- Cliente -->
+  <rect x="40" y="100" width="210" height="86" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="60" y="128" font-size="15" font-weight="700" fill="#1e3a8a">Navegador</text>
+  <text x="60" y="150" font-size="12" fill="#334155">HTML + HTMX</text>
+  <text x="60" y="168" font-size="12" fill="#334155">multipágina, escritorio y móvil</text>
+
+  <!-- Web -->
+  <rect x="300" y="100" width="230" height="86" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="320" y="128" font-size="15" font-weight="700" fill="#1e3a8a">FastAPI + Jinja2</text>
+  <text x="320" y="150" font-size="12" fill="#334155">rutas, alcance por caso</text>
+  <text x="320" y="168" font-size="12" fill="#334155">origin guard y plantillas</text>
+
+  <!-- Dominio -->
+  <rect x="580" y="100" width="270" height="286" rx="12" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+  <text x="600" y="128" font-size="15" font-weight="700" fill="#0f172a">Dominio</text>
+  <text x="600" y="154" font-size="12" fill="#334155">Casos y alcance</text>
+  <text x="600" y="176" font-size="12" fill="#334155">Documentos, fragmentos y citas</text>
+  <text x="600" y="198" font-size="12" fill="#334155">Recuperación documental</text>
+  <text x="600" y="220" font-size="12" fill="#334155">LangGraph: turno, memoria y decisión</text>
+  <text x="600" y="242" font-size="12" fill="#334155">findings_query (Qualys por caso)</text>
+  <text x="600" y="264" font-size="12" fill="#334155">Informe ejecutivo y PDF</text>
+  <text x="600" y="286" font-size="12" fill="#334155">Contactos, reglas y notificaciones</text>
+  <text x="600" y="308" font-size="12" fill="#334155">Evidencia de ejecución</text>
+  <text x="600" y="330" font-size="12" fill="#334155">Revisión humana de citas</text>
+  <text x="600" y="352" font-size="12" fill="#334155">Configuración y uso de IA</text>
+
+  <!-- Datos -->
+  <rect x="900" y="100" width="260" height="196" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="920" y="128" font-size="15" font-weight="700" fill="#14532d">Estado y datos</text>
+  <text x="920" y="154" font-size="12" fill="#334155">SQLite: fuente de verdad</text>
+  <text x="920" y="176" font-size="12" fill="#334155">casos · documentos · mensajes</text>
+  <text x="920" y="198" font-size="12" fill="#334155">importaciones · informes · eventos</text>
+  <text x="920" y="220" font-size="12" fill="#334155">checkpoints por caso</text>
+  <text x="920" y="242" font-size="12" fill="#334155">Qdrant: índice derivado</text>
+  <text x="920" y="264" font-size="12" fill="#334155">namespaces por instancia</text>
+  <text x="920" y="286" font-size="12" fill="#334155">originales y PDF locales</text>
+
+  <!-- Modelos -->
+  <rect x="900" y="320" width="260" height="110" rx="12" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="920" y="348" font-size="15" font-weight="700" fill="#713f12">Inferencia local</text>
+  <text x="920" y="372" font-size="12" fill="#334155">Ollama · qwen3.5:9b</text>
+  <text x="920" y="394" font-size="12" fill="#334155">EmbeddingGemma · 768 dims</text>
+  <text x="920" y="416" font-size="12" fill="#334155">DeepSeek/Claude: adaptadores, sin aceptación</text>
+
+  <!-- Externos -->
+  <rect x="900" y="456" width="260" height="84" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="920" y="484" font-size="15" font-weight="700" fill="#7c2d12">Acción externa</text>
+  <text x="920" y="508" font-size="12" fill="#334155">Telegram: stub en la demo</text>
+  <text x="920" y="528" font-size="12" fill="#334155">LangSmith: opcional, metadatos</text>
+
+  <!-- Flechas -->
+  <line x1="250" y1="143" x2="300" y2="143" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="530" y1="143" x2="580" y2="143" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="850" y1="143" x2="900" y2="143" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="730" y1="386" x2="730" y2="440" stroke="#475569" stroke-width="2"/>
+  <line x1="730" y1="440" x2="900" y2="440" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="730" y1="386" x2="730" y2="580" stroke="#475569" stroke-width="2"/>
+  <line x1="730" y1="580" x2="900" y2="580" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="580" y1="260" x2="530" y2="260" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Nota -->
+  <rect x="40" y="430" width="500" height="150" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>
+  <text x="60" y="458" font-size="14" font-weight="700" fill="#0f172a">Reglas de la aceptación local</text>
+  <text x="60" y="482" font-size="12" fill="#334155">· Datos públicos o ficticios; sin Qualys privado.</text>
+  <text x="60" y="504" font-size="12" fill="#334155">· Sin llamadas pagadas ni envíos reales.</text>
+  <text x="60" y="526" font-size="12" fill="#334155">· Instancia demo-007 con namespace demo007.</text>
+  <text x="60" y="548" font-size="12" fill="#334155">· La revisión humana y las validaciones de 001 no se automatizan.</text>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+    </marker>
+  </defs>
+</svg>

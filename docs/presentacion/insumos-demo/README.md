@@ -20,3 +20,16 @@ de una organización real ni filas del CSV privado autorizado.
 
 El adaptador Qualys se probó por separado con un archivo real autorizado de 662 registros. En la
 presentación solo se muestran agregados de esa aceptación; no se muestran filas ni valores privados.
+
+## Recorrido del Corte 007 (2026-11-24)
+
+La demo 007 usa estas importaciones ficticias, cada una con hash distinto:
+
+1. `hallazgos-demo-ficticios.csv` — **importación #1**: informe, envío manual y consultas de
+   vulnerabilidades.
+2. `hallazgos-demo-ficticios-coincidente.csv` — **importación #2**: dispara la regla R1
+   (`qid=900001`) y el envío automático.
+3. `hallazgos-demo-ficticios-sin-coincidencia.csv` — **importación #3**: con la regla R2
+   (`qid=999999999`) produce una evaluación omitida con `no_matching_records`, sin informe ni envío.
+
+Todas las filas son ficticias. No se usan datos privados de Qualys.
