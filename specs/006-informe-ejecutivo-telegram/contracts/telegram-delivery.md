@@ -126,7 +126,7 @@ Antes del resumen y de nuevo antes del PDF. Si la revalidación falla entre comp
 - La confirmación de una importación crea una evaluación por regla activa del caso dentro de la misma
   transacción (`notification_rule_evaluations`). Staging, vista previa, rechazo y cancelación no
   crean evaluaciones; una importación idéntica repetida reutiliza la fila por `Unique(rule_id, import_id)`.
-- La ejecución ocurre después del commit de confirmación. La evaluación se reclama con
+- La ejecución ocurre después del commit de confirmación y solo procesa evaluaciones de ese caso. La evaluación se reclama con
   `pending → claimed`; una reclamación vencida (>120 s) vuelve a `pending` una vez.
 - La versión se genera o recupera con `generation_key = auto:<evaluation.id>` y
   `create_report_version`; el vínculo `report_version_id` se persiste en una transacción corta. Si el
@@ -140,6 +140,18 @@ Antes del resumen y de nuevo antes del PDF. Si la revalidación falla entre comp
 - La evaluación termina `done` con `reason_code=delivery_partial|delivery_uncertain` cuando la entrega
   no fue completa, o `skipped` si ningún evento pudo enviarse. Los estados de los componentes siguen
   siendo la evidencia de entrega.
+- Antes de generar, se cuentan las filas de la instantánea confirmada que cumplen los filtros exactos
+  de la regla (sin multiplicar por CVE). Si el conteo es cero, la evaluación termina `skipped` con
+  `reason_code=no_matching_records`; no se crea versión, PDF, síntesis ni eventos, no se llama al
+  transporte y la UI muestra «Sin registros que cumplan las condiciones». Un cero es ausencia de
+  coincidencias, no ausencia de vulnerabilidades.
+- Una reclamación vencida se recupera **una sola vez** (`recovery_attempts=1`). Si vuelve a vencer,
+  la evaluación queda `failed` con `error_code=recovery_exhausted` y requiere revisión. La recuperación
+  no toca componentes: nunca restablece ni reenvía `requested`, `uncertain` o `accepted`.
+- La acción `POST /cases/{case_id}/notification-rules/process` recupera las reclamaciones vencidas de
+  ese caso y procesa solo sus evaluaciones pendientes. Un GET nunca procesa ni envía.
+- Una evaluación reclamada por otra ejecución no se apropia: solo se procesa si el reclamo atómico
+  `pending → claimed` tiene éxito en esa llamada.
 
 ## Contenido del mensaje
 

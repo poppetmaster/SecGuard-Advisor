@@ -99,6 +99,14 @@ def test_rules_and_automatic_delivery_browser(report_context) -> None:
             assert "123456789" not in body
             page.screenshot(path=str(EVIDENCE / "automatic-history-desktop.png"), full_page=True)
 
+            page.goto(rules_url, wait_until="networkidle")
+            with page.expect_navigation(wait_until="networkidle"):
+                page.click("button:has-text('Procesar evaluaciones pendientes')")
+            body = page.text_content("body")
+            assert "No había evaluaciones pendientes" in body
+            assert "Recupera una vez las reclamaciones vencidas" in body
+            page.screenshot(path=str(EVIDENCE / "rules-process-desktop.png"), full_page=True)
+
             page.set_viewport_size({"width": 390, "height": 844})
             page.goto(rules_url, wait_until="networkidle")
             body = page.text_content("body")

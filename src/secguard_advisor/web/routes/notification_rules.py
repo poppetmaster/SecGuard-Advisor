@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from secguard_advisor.cases.scope import CaseNotFoundError, require_case, resolve_case_scope
 from secguard_advisor.db.models import QualysImport
+from secguard_advisor.notifications.channels.base import TelegramError
+from secguard_advisor.notifications.channels.telegram import build_transport
 from secguard_advisor.notifications.contacts import eligible_contacts, mask_chat_id
 from secguard_advisor.notifications.errors import NotificationError
-from secguard_advisor.notifications.evaluations import list_evaluations
+from secguard_advisor.notifications.evaluations import (
+    STALE_CLAIM,
+    RecoverySummary,
+    list_evaluations,
+    recover_stale_claims,
+)
+from secguard_advisor.notifications.executor import run_pending_evaluations
 from secguard_advisor.notifications.rules import (
     activate_rule,
     active_rule,
@@ -95,6 +105,8 @@ REASON_LABELS = {
     "contact_unverified": "Sin destinatarios elegibles",
     "delivery_partial": "Entrega parcial",
     "delivery_uncertain": "Entrega incierta; requiere revisión",
+    "no_matching_records": "Sin registros que cumplan las condiciones",
+    "recovery_exhausted": "Recuperación agotada; requiere revisión",
     "generation_failed": "No se pudo generar el informe",
     "manifest_mismatch": "El contenido o los destinatarios cambiaron",
     "consent_missing": "Sin consentimiento vigente",
@@ -122,6 +134,81 @@ def _not_found(request: Request):
         context={"message": "No encontrado."},
         status_code=404,
     )
+
+
+def _transport(request: Request):
+    if request.app.state.telegram_transport is None:
+        request.app.state.telegram_transport = build_transport(request.app.state.settings)
+    return request.app.state.telegram_transport
+
+
+def _claim_is_stale(evaluation) -> bool:
+    if evaluation.status != "claimed" or not evaluation.claimed_at:
+        return False
+    claimed_at = datetime.fromisoformat(evaluation.claimed_at)
+    return claimed_at < datetime.now(UTC) - STALE_CLAIM
+
+
+def _evaluation_note(evaluation) -> str:
+    if evaluation.status == "claimed":
+        return (
+            "Reclamación vencida; procesá pendientes"
+            if _claim_is_stale(evaluation)
+            else "Ejecución vigente"
+        )
+    if evaluation.status == "pending":
+        return "Pendiente de procesar"
+    if evaluation.status == "failed" and evaluation.error_code == "recovery_exhausted":
+        return "Recuperación agotada; requiere revisión"
+    if evaluation.status == "done" and evaluation.reason_code == "delivery_uncertain":
+        return "Entrega incierta; requiere revisión"
+    if evaluation.status == "done" and evaluation.reason_code == "delivery_partial":
+        return "Entrega parcial"
+    return ""
+
+
+def _processing_message(summary: RecoverySummary, results: list[str], evaluations: list) -> str:
+    parts: list[str] = []
+    if summary.recovered:
+        parts.append(f"{summary.recovered} evaluación(es) recuperada(s) para reintento")
+    if summary.exhausted:
+        parts.append(
+            f"{summary.exhausted} evaluación(es) con recuperación agotada; requieren revisión"
+        )
+    if results:
+        done = sum(1 for result in results if result == "done")
+        skipped = sum(1 for result in results if result == "skipped")
+        failed = sum(1 for result in results if result == "failed")
+        parts.append(
+            f"Procesadas: {len(results)} (terminadas {done}, omitidas {skipped}, fallidas {failed})"
+        )
+    if not parts:
+        parts.append("No había evaluaciones pendientes ni reclamaciones vencidas")
+    pending = sum(1 for evaluation in evaluations if evaluation.status == "pending")
+    running = sum(
+        1
+        for evaluation in evaluations
+        if evaluation.status == "claimed" and not _claim_is_stale(evaluation)
+    )
+    exhausted = sum(
+        1
+        for evaluation in evaluations
+        if evaluation.status == "failed" and evaluation.error_code == "recovery_exhausted"
+    )
+    uncertain = sum(
+        1
+        for evaluation in evaluations
+        if evaluation.status == "done" and evaluation.reason_code == "delivery_uncertain"
+    )
+    if pending:
+        parts.append(f"Pendientes: {pending}")
+    if running:
+        parts.append(f"En ejecución vigente: {running}")
+    if exhausted:
+        parts.append(f"Recuperación agotada: {exhausted}")
+    if uncertain:
+        parts.append(f"Entrega incierta: {uncertain}")
+    return "; ".join(parts) + "."
 
 
 def _filters_from_form(
@@ -175,6 +262,8 @@ def _rules_context(
                 "import_id": evaluation.import_id,
                 "status": evaluation.status,
                 "status_label": EVALUATION_LABELS.get(evaluation.status, evaluation.status),
+                "status_note": _evaluation_note(evaluation),
+                "recovery_attempts": evaluation.recovery_attempts,
                 "reason_label": REASON_LABELS.get(
                     evaluation.reason_code or evaluation.error_code or "",
                     evaluation.reason_code or evaluation.error_code or "",
@@ -382,3 +471,41 @@ def rules_deactivate(request: Request, case_id: str, rule_id: str):
         name="notifications/rules.html",
         context={**context, "wide": True},
     )
+
+
+@router.post("/cases/{case_id}/notification-rules/process", response_class=HTMLResponse)
+def rules_process(request: Request, case_id: str):
+    try:
+        case_id, _case_title = _case(request, case_id)
+        transport = _transport(request)
+    except CaseNotFoundError:
+        return _not_found(request)
+    except TelegramError as exc:
+        with request.app.state.session_factory() as session:
+            return _render(
+                session,
+                request,
+                case_id,
+                error=f"No se pudo preparar el transporte: {exc.message}",
+                status=503,
+            )
+    factory = request.app.state.session_factory
+    summary = recover_stale_claims(factory, case_id=case_id)
+    try:
+        results = run_pending_evaluations(
+            factory,
+            request.app.state.settings,
+            transport,
+            case_id=case_id,
+            generation_slot=request.app.state.generation_slot,
+        )
+    except CaseNotFoundError:
+        return _not_found(request)
+    with factory() as session:
+        evaluations = list_evaluations(session, case_id)
+        return _render(
+            session,
+            request,
+            case_id,
+            message=_processing_message(summary, results, evaluations),
+        )

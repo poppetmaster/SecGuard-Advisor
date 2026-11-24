@@ -323,11 +323,14 @@ activos y vinculados al caso.
 | `generation_key` | String(64) | **UNIQUE**, no nulo; `auto:<evaluation.id>` |
 | `report_version_id` | FK `report_versions.id` SET NULL | versión generada; se conserva para reintentos |
 | `status` | String(20) | `pending`, `claimed`, `done`, `skipped`, `failed` |
-| `reason_code` | String(60) | motivo de omisión o resultado acotado de la entrega (`delivery_partial`, `delivery_uncertain`) |
+| `reason_code` | String(60) | motivo de omisión o resultado acotado de la entrega (`no_matching_records`, `delivery_partial`, `delivery_uncertain`) |
 | `error_code` | String(60) | error acotado |
+| `recovery_attempts` | Integer | ≥0; una sola recuperación de una reclamación vencida; la segunda deja `failed` con `recovery_exhausted` |
 | `created_at`, `claimed_at`, `finished_at` | String(40) | |
 
 `Unique(rule_id, import_id)` impide reevaluar la misma regla para la misma importación confirmada.
+Una regla sin registros coincidentes en la instantánea confirmada (según sus filtros exactos) termina
+`skipped` con `reason_code=no_matching_records` y no genera versión, PDF, síntesis ni eventos.
 `generation_key` es único y estable; una vez creada la versión, `report_version_id` no se borra ni se
 sustituye por una versión nueva en reintentos o reinicios. La recuperación usa la misma clave para
 adoptar una versión huérfana.

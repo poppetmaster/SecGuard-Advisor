@@ -66,6 +66,13 @@ def _filters(case_id: str, snapshot: QualysImport, filters: ReportFilters) -> li
     return clauses
 
 
+def matching_records(
+    session: Session, *, case_id: str, snapshot: QualysImport, filters: ReportFilters
+) -> int:
+    """Count snapshot rows matching the filters, without joining or multiplying CVEs."""
+    return _count(session, _filters(case_id, snapshot, filters))
+
+
 def _count(session: Session, clauses: list) -> int:
     statement = select(func.count()).select_from(QualysVulnerability).where(*clauses)
     return int(session.scalar(statement) or 0)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
@@ -17,6 +18,12 @@ from secguard_advisor.db.models import (
 from secguard_advisor.notifications.errors import NotificationError
 
 STALE_CLAIM = timedelta(seconds=120)
+
+
+@dataclass(frozen=True, slots=True)
+class RecoverySummary:
+    recovered: int = 0
+    exhausted: int = 0
 
 
 def enqueue_confirmed_import(session: Session, record: QualysImport) -> list[str]:
@@ -119,32 +126,53 @@ def mark_evaluation(
     return evaluation
 
 
-def pending_ids(factory: sessionmaker[Session], *, limit: int = 20) -> list[str]:
+def pending_ids(
+    factory: sessionmaker[Session], *, case_id: str | None = None, limit: int = 20
+) -> list[str]:
+    query = select(NotificationRuleEvaluation.id).where(
+        NotificationRuleEvaluation.status == "pending"
+    )
+    if case_id:
+        query = query.where(NotificationRuleEvaluation.case_id == case_id)
     with factory() as session:
         return list(
-            session.scalars(
-                select(NotificationRuleEvaluation.id)
-                .where(NotificationRuleEvaluation.status == "pending")
-                .order_by(NotificationRuleEvaluation.created_at)
-                .limit(limit)
-            )
+            session.scalars(query.order_by(NotificationRuleEvaluation.created_at).limit(limit))
         )
 
 
-def recover_stale_claims(factory: sessionmaker[Session], *, now: datetime | None = None) -> int:
-    """Return stale in-flight evaluations to pending; they never resume on their own."""
+def recover_stale_claims(
+    factory: sessionmaker[Session],
+    *,
+    case_id: str | None = None,
+    now: datetime | None = None,
+) -> RecoverySummary:
+    """Recover an interrupted claim once; a second interruption ends as failed.
+
+    Only the evaluation is touched. Delivery components keep their state, so an accepted,
+    requested or uncertain component is never reset or resent.
+    """
     current = now or datetime.now(UTC)
     cutoff = (current - STALE_CLAIM).isoformat()
+    recovered = 0
+    exhausted = 0
     with factory() as session:
-        result = session.execute(
-            update(NotificationRuleEvaluation)
-            .where(
-                NotificationRuleEvaluation.status == "claimed",
-                NotificationRuleEvaluation.claimed_at.is_not(None),
-                NotificationRuleEvaluation.claimed_at < cutoff,
-            )
-            .values(status="pending", claimed_at=None)
-            .execution_options(synchronize_session="fetch")
+        query = select(NotificationRuleEvaluation).where(
+            NotificationRuleEvaluation.status == "claimed",
+            NotificationRuleEvaluation.claimed_at.is_not(None),
+            NotificationRuleEvaluation.claimed_at < cutoff,
         )
+        if case_id:
+            query = query.where(NotificationRuleEvaluation.case_id == case_id)
+        for evaluation in session.scalars(query):
+            if evaluation.recovery_attempts < 1:
+                evaluation.status = "pending"
+                evaluation.claimed_at = None
+                evaluation.recovery_attempts = 1
+                recovered += 1
+            else:
+                evaluation.status = "failed"
+                evaluation.error_code = "recovery_exhausted"
+                evaluation.finished_at = current.isoformat()
+                exhausted += 1
         session.commit()
-        return int(result.rowcount or 0)
+    return RecoverySummary(recovered=recovered, exhausted=exhausted)

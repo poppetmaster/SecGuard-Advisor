@@ -517,6 +517,21 @@ versión y no duplica; con la regla desactivada, cero envíos.
 
 ---
 
+## Correcciones posteriores del Corte C (2026-11-24)
+
+Estas correcciones pertenecen a T057–T075 y no habilitan 007.
+
+- [X] C12 Comprobar en SQLite, con los filtros exactos de la regla, si la instantánea confirmada tiene
+      registros coincidentes antes de generar. Sin coincidencias: `skipped` con
+      `no_matching_records`, sin versión, PDF, síntesis, eventos ni llamadas; mensaje en la interfaz.
+- [X] C13 Limitar a una recuperación por evaluación con `recovery_attempts`; la segunda reclamación
+      vencida queda `failed` con `recovery_exhausted`.
+- [X] C14 Añadir `POST /cases/{case_id}/notification-rules/process` para recuperar y procesar solo las
+      evaluaciones de ese caso, sin efectos desde GET y sin apropiarse de una evaluación reclamada por
+      otra ejecución.
+- [X] C15 Regresiones de no-coincidencia, recuperación agotada, aislamiento por caso y concurrencia;
+      `make check`, migraciones en base temporal, pre-commit y navegador.
+
 ## Phase 6: Polish y cierre documental
 
 - [X] T076 [P] Actualizar `docs/planificacion/handoff-006.md` con estado final de los tres cortes.

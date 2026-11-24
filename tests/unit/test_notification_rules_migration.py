@@ -52,6 +52,7 @@ def test_notification_rules_migration_upgrade_and_downgrade(tmp_path: Path, monk
         "status",
         "reason_code",
         "error_code",
+        "recovery_attempts",
     } <= evaluation_columns
 
     evaluation_uniques = {
@@ -67,12 +68,15 @@ def test_notification_rules_migration_upgrade_and_downgrade(tmp_path: Path, monk
     assert ("case_id", "version") in rule_uniques
     engine.dispose()
 
-    command.downgrade(config, "a7b8c9d0e1f2")
+    command.downgrade(config, "b8c9d0e1f2a3")
     engine = create_engine(f"sqlite:///{database}")
     tables = set(inspect(engine).get_table_names())
-    assert "notification_rules" not in tables
-    assert "notification_rule_contacts" not in tables
-    assert "notification_rule_evaluations" not in tables
+    assert "notification_rules" in tables
+    assert "notification_rule_evaluations" in tables
+    columns = {
+        column["name"] for column in inspect(engine).get_columns("notification_rule_evaluations")
+    }
+    assert "recovery_attempts" not in columns
     assert "notification_events" in tables
     engine.dispose()
     get_settings.cache_clear()

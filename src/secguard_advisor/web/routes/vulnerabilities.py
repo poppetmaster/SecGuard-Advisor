@@ -627,7 +627,7 @@ def vulnerabilities_preview_view(request: Request, case_id: str, import_id: str)
     return _render_preview(request, resolved_id, case_title, record)
 
 
-def _run_automatic_notifications(request: Request) -> None:
+def _run_automatic_notifications(request: Request, case_id: str) -> None:
     """Run rule evaluations after a confirmation commits; never undo the confirmation."""
     try:
         transport = request.app.state.telegram_transport
@@ -638,6 +638,7 @@ def _run_automatic_notifications(request: Request) -> None:
             request.app.state.session_factory,
             request.app.state.settings,
             transport,
+            case_id=case_id,
             generation_slot=request.app.state.generation_slot,
         )
     except Exception:
@@ -672,7 +673,7 @@ def vulnerabilities_confirm_view(request: Request, case_id: str, import_id: str)
             status_code=status,
             error=exc.message,
         )
-    _run_automatic_notifications(request)
+    _run_automatic_notifications(request, resolved_id)
     notice_code = "idempotent" if result.idempotent else "confirmed"
     target = f"/cases/{resolved_id}/vulnerabilities?notice={notice_code}"
     if _is_htmx(request):

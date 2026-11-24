@@ -44,6 +44,7 @@ from secguard_advisor.notifications.rules import (
 )
 from secguard_advisor.reports.canonical import parse_json
 from secguard_advisor.reports.errors import ReportError
+from secguard_advisor.reports.metrics import matching_records
 from secguard_advisor.reports.service import create_report_version
 
 SENDABLE = ("prepared",)
@@ -369,17 +370,13 @@ def execute_evaluation(
         evaluation = session.get(NotificationRuleEvaluation, evaluation_id)
         if evaluation is None:
             raise NotificationError("evaluation_not_found", "La evaluación no existe.")
-        if evaluation.status in {"done", "skipped"}:
+        if evaluation.status != "pending":
+            # Another execution owns the claim; only stale recovery returns it to pending.
             return evaluation.status
-        if evaluation.status == "pending":
-            claimed = claim_evaluation(session, evaluation_id)
-            session.commit()
-            if not claimed:
-                return _evaluation_status(factory, evaluation_id)
-        elif evaluation.status != "claimed":
-            return evaluation.status
-        else:
-            session.commit()
+        claimed = claim_evaluation(session, evaluation_id)
+        session.commit()
+        if not claimed:
+            return _evaluation_status(factory, evaluation_id)
         rule = session.get(NotificationRule, evaluation.rule_id)
         import_record = session.get(QualysImport, evaluation.import_id)
         case_id = evaluation.case_id
@@ -401,6 +398,12 @@ def execute_evaluation(
             return evaluation.status
         snapshot_id = import_record.id
         filters = rule_filters(rule)
+        if matching_records(session, case_id=case_id, snapshot=import_record, filters=filters) == 0:
+            mark_evaluation(
+                session, evaluation, status="skipped", reason_code="no_matching_records"
+            )
+            session.commit()
+            return evaluation.status
         content_policy = rule_content_policy(rule)
         synthesize = rule.synthesis_policy == "ai_if_budget"
         author = f"Regla automática v{rule.version} · {rule.author_declared}".strip()
@@ -558,17 +561,18 @@ def run_pending_evaluations(
     settings: Settings,
     transport: TelegramTransport,
     *,
+    case_id: str | None = None,
     generation_slot: Any | None = None,
     limit: int = 20,
     chart_renderer: Any | None = None,
     pdf_renderer: Any | None = None,
     synthesis_generator: Any | None = None,
 ) -> list[str]:
-    """Execute pending evaluations after a confirmation commits."""
+    """Execute pending evaluations, optionally scoped to one case."""
     from secguard_advisor.notifications.evaluations import pending_ids
 
     results = []
-    for evaluation_id in pending_ids(factory, limit=limit):
+    for evaluation_id in pending_ids(factory, case_id=case_id, limit=limit):
         results.append(
             execute_evaluation(
                 factory,

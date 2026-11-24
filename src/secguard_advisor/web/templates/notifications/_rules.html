@@ -78,6 +78,17 @@
 <section class="mt-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
   <h2 class="text-lg font-semibold text-slate-900">Evaluaciones</h2>
   <p class="mt-1 text-sm text-slate-600">Solo una importación confirmada genera evaluaciones. «Aceptado» no equivale a entregado ni leído.</p>
+  <form method="post" action="/cases/{{ case_id }}/notification-rules/process" data-form-key="rule-process" class="mt-3 flex flex-wrap items-center gap-3">
+    <p data-form-error hidden class="rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800" role="alert"></p>
+    <span data-pending-spinner hidden aria-hidden="true" class="inline-flex h-5 w-5 animate-spin rounded-full border-2 border-blue-800 border-t-transparent"></span>
+    <span data-pending-text hidden class="text-sm font-medium text-blue-900">Procesando evaluaciones pendientes…</span>
+    <button type="submit" class="rounded-lg bg-blue-800 px-4 py-2 text-sm font-semibold text-white">Procesar evaluaciones pendientes</button>
+  </form>
+  <p class="mt-2 text-xs text-slate-500">
+    Recupera una vez las reclamaciones vencidas de este caso y procesa solo sus evaluaciones elegibles.
+    No restablece ni reenvía componentes aceptados, solicitados o inciertos. Si una evaluación vuelve a
+    interrumpirse, queda fallida y requiere revisión.
+  </p>
   {% if evaluations %}
   <div class="mt-3 overflow-x-auto">
     <table class="w-full min-w-[820px] text-left text-sm">
@@ -93,7 +104,7 @@
           <td class="px-3 py-2">{{ evaluation.created_at[:19].replace("T", " ") }}</td>
           <td class="px-3 py-2">v{{ evaluation.rule_version }}</td>
           <td class="px-3 py-2">#{{ evaluation.import_sequence if evaluation.import_sequence is not none else "—" }}</td>
-          <td class="px-3 py-2 font-medium">{{ evaluation.status_label }}</td>
+          <td class="px-3 py-2 font-medium">{{ evaluation.status_label }}{% if evaluation.status_note %}<br><span class="text-xs font-normal text-slate-600">{{ evaluation.status_note }}</span>{% endif %}</td>
           <td class="px-3 py-2 text-xs text-slate-600">{{ evaluation.reason_label or "—" }}</td>
           <td class="px-3 py-2">{% if evaluation.report_version_id %}<a class="text-blue-800 underline" href="/cases/{{ case_id }}/reports">Ver informe</a>{% else %}<span class="text-xs text-slate-500">—</span>{% endif %}</td>
         </tr>

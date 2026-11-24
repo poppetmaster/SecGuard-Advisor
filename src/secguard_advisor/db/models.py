@@ -1424,6 +1424,7 @@ class NotificationRuleEvaluation(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
     reason_code: Mapped[str | None] = mapped_column(String(60))
     error_code: Mapped[str | None] = mapped_column(String(60))
+    recovery_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False, default=utc_now_iso)
     claimed_at: Mapped[str | None] = mapped_column(String(40))
     finished_at: Mapped[str | None] = mapped_column(String(40))
@@ -1434,4 +1435,5 @@ class NotificationRuleEvaluation(Base):
         _status_check(
             "status", ("pending", "claimed", "done", "skipped", "failed"), "evaluation_status_valid"
         ),
+        CheckConstraint("recovery_attempts >= 0", name="evaluation_recovery_nonnegative"),
     )

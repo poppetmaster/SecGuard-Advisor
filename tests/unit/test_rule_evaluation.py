@@ -70,16 +70,19 @@ def test_claim_is_atomic_and_stale_claims_return_to_pending(report_context) -> N
         assert claim_evaluation(second, evaluation_id) is False
         second.commit()
 
-    assert recover_stale_claims(report_context.session_factory) == 0
+    assert recover_stale_claims(report_context.session_factory).recovered == 0
     with report_context.session_factory() as session:
         evaluation = session.get(NotificationRuleEvaluation, evaluation_id)
         evaluation.claimed_at = (datetime.now(UTC) - timedelta(minutes=10)).isoformat()
         session.commit()
-    assert recover_stale_claims(report_context.session_factory) == 1
+    first = recover_stale_claims(report_context.session_factory)
+    assert first.recovered == 1
+    assert first.exhausted == 0
     with report_context.session_factory() as session:
         evaluation = session.get(NotificationRuleEvaluation, evaluation_id)
         assert evaluation.status == "pending"
         assert evaluation.claimed_at is None
+        assert evaluation.recovery_attempts == 1
 
 
 def test_mark_sets_finish_and_preserves_version(report_context) -> None:

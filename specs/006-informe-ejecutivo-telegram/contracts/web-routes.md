@@ -137,6 +137,13 @@ Marca `active` y registra fecha. Al dispararse, la regla construye el mismo mani
 `report-manifest-v1`, usa `generation_key = auto:<evaluation.id>` y conserva la versión generada.
 Cualquier cambio de destinatarios, condiciones o política exige una versión nueva y reactivación.
 
+### `POST /cases/{case_id}/notification-rules/process`
+
+Acción operativa explícita. Recupera una vez las reclamaciones vencidas (`>120 s`) de ese caso y
+procesa únicamente sus evaluaciones `pending`; no exige otra importación. Responde `200` con la página
+de reglas y un mensaje que distingue pendiente, ejecución vigente, recuperación agotada y entrega
+incierta. No procesa otros casos y no tiene efectos desde `GET`.
+
 ### `POST /cases/{case_id}/notification-rules/{rule_id}/deactivate`
 
 Marca `disabled`; los trabajos pendientes de esa regla se omiten con `reason_code=rule_disabled`.
