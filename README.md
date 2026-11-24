@@ -71,6 +71,7 @@ humana. El escenario de demostración es educativo y no está ligado a una empre
 | Informe ejecutivo | Generar una versión inmutable desde una instantánea confirmada, revisar tarjetas y gráficas, descargar PDF e historial | Disponible localmente (Corte A) |
 | Contactos y envío manual | Registrar contactos, verificar con código, registrar consentimiento, vincular por caso, revisar un manifiesto y enviar resumen y PDF con historial e idempotencia | Disponible localmente con transporte doble (Corte B); envío real de Telegram no verificado |
 | Reglas automáticas | Configurar una regla versionada por caso y enviar el informe al confirmar una importación Qualys, con evaluación durable, revalidación e idempotencia | Disponible localmente con transporte doble (Corte C); envío real no verificado |
+| Aceptación integrada y demo | Instancia `demo-007` separada, recorrido completo, evidencia, guía de estudio y PDF | Disponible localmente (007); pruebas externas no ejecutadas |
 | Evidencia de ejecución | Consultar modelo, configuración, pasos, fuentes, herramientas, duración, presupuesto y citas | Disponible localmente |
 | Trazabilidad externa | Enviar trazas acotadas a LangSmith y confirmarlas por lectura externa | Disponible; LangSmith es opcional |
 | Revisión humana de citas | Registrar respaldo semántico por cita con identidad declarada | Disponible; SC-003 pendiente |
@@ -78,7 +79,9 @@ humana. El escenario de demostración es educativo y no está ligado a una empre
 
 ### Evidencia de validación
 
-- Pruebas rápidas: `make check` → **886 passed**, 45 deselected (Cortes A, B y C de 006).
+- Pruebas rápidas: `make check` → **900 passed**, 48 deselected (Cortes A/B/C de 006 y 007).
+- Aceptación 007: `tests/unit/test_demo_007_seed.py` **5 passed**; `tests/acceptance/test_007_demo_journey.py` **1 passed** (202.84 s, automatizado); `tests/integration/test_guide_pdf.py` **2 passed**; PDF de guía de 9 páginas y 10 imágenes.
+- Guía y PDF: `docs/presentacion/Guia_Estudio_y_Demo_SecGuard_Advisor.md` y `.pdf`; evidencia en `docs/evidencia/007-aceptacion-integrada-demo/`.
 - Integraciones de notificaciones:
   `uv run pytest tests/acceptance/test_report_browser.py tests/acceptance/test_manual_notification_browser.py tests/integration/test_report_pdf.py`
   → **5 passed**; contactos, envío manual, integridad del PDF, estado incierto y PDF real con Chrome
@@ -266,6 +269,9 @@ make corpus-ingest   # ingesta el corpus verificado en el almacenamiento configu
 make seed-demo       # carga el dataset sintético en el almacenamiento configurado
 make demo-prepare    # storage/demo: migraciones + corpus + dataset sintético
 make demo            # ejecuta demo-prepare y arranca storage/demo
+make demo-007-prepare # demo-007: validación, marcador, migraciones, corpus y datos
+make demo-007        # arranca demo-007 en 127.0.0.1:8001
+make guide-pdf       # exporta la guía de estudio y demo a PDF
 ```
 
 ### Navegación
@@ -359,6 +365,18 @@ fragmento correspondiente (del caso o del corpus público) y, cuando vienen de u
 9. **Procesar evaluaciones pendientes** recupera una vez las reclamaciones vencidas de ese caso y
    procesa solo sus evaluaciones. Si una evaluación vuelve a interrumpirse queda fallida y requiere
    revisión; nunca se restablecen ni reenvían componentes aceptados, solicitados o inciertos.
+
+### Demo 007
+
+1. `make corpus` una vez, `make qdrant-up` y `make demo-007-prepare`.
+2. `make demo-007` arranca `http://127.0.0.1:8001` con la instancia `demo-007` y `demo007`.
+3. La preparación valida la raíz en modo solo lectura, inicializa el marcador, migra y carga el caso
+   general, los documentos ficticios, el contacto y el corpus público. No toca `storage/` ni
+   `storage/demo`.
+4. El recorrido y la guía están en
+   `docs/presentacion/Guia_Estudio_y_Demo_SecGuard_Advisor.md`; `make guide-pdf` exporta el PDF con
+   imágenes y diagrama.
+5. Evidencia: `docs/evidencia/007-aceptacion-integrada-demo/`.
 
 ### Consulta y revisión humana
 
@@ -589,10 +607,13 @@ se prueba con dobles y con una traza real si hay credenciales.
 ## Aceptación y demo
 
 ```bash
-make check            # lint, formato y 886 pruebas rápidas
+make check            # lint, formato y 900 pruebas rápidas
 make test-integration # integraciones existentes; pueden requerir Ollama/Qdrant
 make demo-prepare     # storage/demo: migraciones + corpus + dataset sintético
 make demo             # arranca storage/demo en 127.0.0.1:8000
+make demo-007-prepare # demo-007: instancia separada de la aceptación 007
+make demo-007         # arranca demo-007 en 127.0.0.1:8001
+make guide-pdf        # guía de estudio y demo a PDF local
 ```
 
 `make demo` no toca `storage/`. `make corpus-ingest` y `make seed-demo` operan sobre el

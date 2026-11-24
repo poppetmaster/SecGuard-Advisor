@@ -29,19 +29,19 @@ externos.
 **Independent Test**: preparar dos veces una raíz temporal y comprobar mismos conteos, cero escrituras
 en `storage/`/`storage/demo` y persistencia tras reabrir la base.
 
-- [ ] T001 [P] [US1] Añadir `demo-007/` a `.gitignore`.
+- [X] T001 [P] [US1] Añadir `demo-007/` a `.gitignore`.
   - Depende de: nada.
   - Comprobación: `git check-ignore demo-007/x` devuelve la ruta y `git check-ignore storage/x` sigue devolviendo la ruta; no se modifica la línea `storage/`.
   - Evidencia: diff de `.gitignore`.
 
-- [ ] T002 [P] [US1] Añadir `markdown-it-py` al grupo `dev` de `pyproject.toml` y actualizar `uv.lock`
+- [X] T002 [P] [US1] Añadir `markdown-it-py` al grupo `dev` de `pyproject.toml` y actualizar `uv.lock`
       con `uv lock`.
   - Depende de: nada.
   - Comprobación: `uv sync --locked` y `uv run python -c "import markdown_it"` funcionan; no se agrega
     como dependencia de runtime.
   - Evidencia: diff de `pyproject.toml` y `uv.lock`.
 
-- [ ] T003 [US1] Implementar `src/secguard_advisor/seed/demo_007.py` con tres funciones separadas:
+- [X] T003 [US1] Implementar `src/secguard_advisor/seed/demo_007.py` con tres funciones separadas:
       `validate_root` (solo lectura), `init_marker` (primera escritura, tras validar) y
       `prepare_demo_007` (datos).
   - Depende de: nada.
@@ -66,7 +66,7 @@ en `storage/`/`storage/demo` y persistencia tras reabrir la base.
     toca.
   - Evidencia: revisión de código y pruebas de T006.
 
-- [ ] T004 [US1] Implementar `scripts/prepare_demo_007.py` con `--validate`, `--init-marker`,
+- [X] T004 [US1] Implementar `scripts/prepare_demo_007.py` con `--validate`, `--init-marker`,
       preparación y `--status`.
   - Depende de: T003.
   - Reglas concretas:
@@ -83,7 +83,7 @@ en `storage/`/`storage/demo` y persistencia tras reabrir la base.
     preparación la acepta.
   - Evidencia: salida de comandos y pruebas de T006.
 
-- [ ] T005 [US1] Añadir `demo-007-prepare`, `demo-007` y `demo-007-status` a `Makefile`.
+- [X] T005 [US1] Añadir `demo-007-prepare`, `demo-007` y `demo-007-status` a `Makefile`.
   - Depende de: T004.
   - Reglas concretas:
     - Orden obligatorio: `--validate` (solo lectura) → `--init-marker` (primera escritura) →
@@ -102,7 +102,7 @@ en `storage/`/`storage/demo` y persistencia tras reabrir la base.
     contiene `mkdir` previo, respeta el orden y las variables, y no referencia `storage/demo`.
   - Evidencia: diff de `Makefile`.
 
-- [ ] T006 [US1] Escribir `tests/unit/test_demo_007_seed.py`.
+- [X] T006 [US1] Escribir `tests/unit/test_demo_007_seed.py`.
   - Depende de: T003, T004.
   - Cobertura:
     - idempotencia: dos preparaciones con los mismos conteos y sin duplicados;
@@ -122,7 +122,7 @@ en `storage/`/`storage/demo` y persistencia tras reabrir la base.
     de embedder/index).
   - Evidencia: salida de pytest.
 
-- [ ] T007 [US1] Registrar B1 en Git con un commit local, sin push.
+- [X] T007 [US1] Registrar B1 en Git con un commit local, sin push.
   - Depende de: T001–T006.
   - Comprobación: `git add` de los archivos de B1 y commit convencional; `git status` limpio para esos
     archivos; no se publica.
@@ -140,7 +140,7 @@ duración automatizada; demostrar las garantías con pruebas aisladas.
 **Independent Test**: el recorrido pasa de punta a punta sobre una instancia temporal y no duplica
 versiones, eventos ni evaluaciones.
 
-- [ ] T008 [P] [US1] Añadir los CSV ficticios de coincidencia y no coincidencia y documentarlos en
+- [X] T008 [P] [US1] Añadir los CSV ficticios de coincidencia y no coincidencia y documentarlos en
       `docs/presentacion/insumos-demo/README.md`.
   - Depende de: nada.
   - Archivos:
@@ -160,7 +160,7 @@ versiones, eventos ni evaluaciones.
     son distintos; QID esperados presentes/ausentes.
   - Evidencia: salida del servicio y enlaces a los CSV.
 
-- [ ] T009 [US1] Escribir `tests/acceptance/test_007_demo_journey.py` (marcado `integration`).
+- [X] T009 [US1] Escribir `tests/acceptance/test_007_demo_journey.py` (marcado `integration`).
   - Depende de: T003–T006, T008.
   - Cobertura del recorrido, con importaciones y reglas de T008:
     1. prepara una instancia temporal con `instance_id` de prueba `demo007-<sufijo>` y
@@ -185,7 +185,7 @@ versiones, eventos ni evaluaciones.
     el caso de IA no se mezcla; SC-003 queda acreditado por T006 + T009.
   - Evidencia: salida de pytest y duración automatizada.
 
-- [ ] T010 [US1] Añadir `scripts/capture_demo_007.py` y capturar la evidencia visual.
+- [X] T010 [US1] Añadir `scripts/capture_demo_007.py` y capturar la evidencia visual.
   - Depende de: T009.
   - Cobertura: caso, documentos, cita, seguimiento, vista previa del CSV, tabla de vulnerabilidades,
     informe, página del PDF, historial manual, reglas activa/omitida y evaluaciones.
@@ -194,7 +194,7 @@ versiones, eventos ni evaluaciones.
   - Comprobación: cada PNG existe, tiene tamaño > 0 y no contiene texto secreto.
   - Evidencia: capturas y revisión visual breve.
 
-- [ ] T011 [P] [US2] Ejecutar y registrar las garantías y las comprobaciones de interfaz de IA con
+- [X] T011 [P] [US2] Ejecutar y registrar las garantías y las comprobaciones de interfaz de IA con
       cobertura existente (también cubre US3).
   - Depende de: T006 (instancia lista); no depende de B2.
   - Comandos de garantías:
@@ -217,7 +217,7 @@ versiones, eventos ni evaluaciones.
   - Evidencia: salidas de pytest, captura de las dos páginas de IA si se agrega al recorrido y
     consolidación en T022.
 
-- [ ] T012 [US1] Registrar B2 en Git con un commit local, sin push.
+- [X] T012 [US1] Registrar B2 en Git con un commit local, sin push.
   - Depende de: T008–T011.
   - Comprobación: commit con CSV, test de recorrido, script de captura y capturas; sin artefactos
     temporales ni `storage/`.
@@ -235,7 +235,7 @@ imagen, no Mermaid; herramienta de exportación lista. El PDF final se exporta y
 **Independent Test**: `make guide-pdf` genera un PDF temporal con todas las imágenes cargadas y el
 diagrama legible; la guía no contiene Mermaid. El PDF definitivo se genera después de la matriz (T020).
 
-- [ ] T013 [P] [US4] Crear `docs/presentacion/imagenes/14-arquitectura.svg` y su PNG
+- [X] T013 [P] [US4] Crear `docs/presentacion/imagenes/14-arquitectura.svg` y su PNG
       `14-arquitectura.png` con `scripts/render_architecture.py` (Chrome local, 2x).
   - Depende de: nada.
   - Contenido: navegador/HTMX, FastAPI/Jinja, SQLite, Qdrant, Ollama (`qwen3.5:9b` y
@@ -244,7 +244,7 @@ diagrama legible; la guía no contiene Mermaid. El PDF definitivo se genera desp
   - Comprobación: PNG existe, dimensiones legibles, sin fondo oscuro; revisión visual.
   - Evidencia: SVG, PNG y nota de revisión.
 
-- [ ] T014 [US4] Actualizar `docs/presentacion/Guia_Estudio_y_Demo_SecGuard_Advisor.md`
+- [X] T014 [US4] Actualizar `docs/presentacion/Guia_Estudio_y_Demo_SecGuard_Advisor.md`
       (contenido general, sin la matriz de rúbrica; la matriz se agrega en T019).
   - Depende de: T008, T013.
   - Contenido mínimo:
@@ -261,7 +261,7 @@ diagrama legible; la guía no contiene Mermaid. El PDF definitivo se genera desp
     secciones de 60 s/15 min están presentes. La matriz no se exige en esta tarea.
   - Evidencia: diff y lista de imágenes resueltas.
 
-- [ ] T015 [US4] Implementar `scripts/render_guide.py`.
+- [X] T015 [US4] Implementar `scripts/render_guide.py`.
   - Depende de: T002, T013.
   - Reglas concretas:
     - `markdown-it-py` con tablas, bloques cercados y HTML permitido.
@@ -276,12 +276,12 @@ diagrama legible; la guía no contiene Mermaid. El PDF definitivo se genera desp
     preflight reporta 0 imágenes sin cargar.
   - Evidencia: salida del script y PDF.
 
-- [ ] T016 [US4] Añadir `guide-pdf` al `Makefile`.
+- [X] T016 [US4] Añadir `guide-pdf` al `Makefile`.
   - Depende de: T015.
   - Comprobación: `make -n guide-pdf` muestra el comando; la ejecución definitiva se hace en T020.
   - Evidencia: diff de `Makefile`.
 
-- [ ] T017 [US4] Escribir `tests/integration/test_guide_pdf.py` (marcado `integration`).
+- [X] T017 [US4] Escribir `tests/integration/test_guide_pdf.py` (marcado `integration`).
   - Depende de: T014, T015.
   - Cobertura:
     - genera el PDF en `tmp_path` con el script;
@@ -294,7 +294,7 @@ diagrama legible; la guía no contiene Mermaid. El PDF definitivo se genera desp
   - Comprobación: pasa con Chrome local; falla si se rompe una imagen o falta contenido.
   - Evidencia: salida de pytest y PDF de prueba.
 
-- [ ] T018 [US4] Registrar B3 en Git con un commit local, sin push.
+- [X] T018 [US4] Registrar B3 en Git con un commit local, sin push.
   - Depende de: T013–T017.
   - Comprobación: commit con guía (sin matriz), SVG/PNG, script, target y prueba; sin artefactos
     temporales ni un PDF presentado como final.
@@ -314,7 +314,7 @@ revisado y cierre documental verificable.
 las pruebas externas están documentadas y no ejecutadas; el PDF final se genera y revisa después de la
 última edición de la guía.
 
-- [ ] T019 [US4] Añadir la matriz de rúbrica a la guía y a
+- [X] T019 [US4] Añadir la matriz de rúbrica a la guía y a
       `docs/evidencia/007-aceptacion-integrada-demo/matriz-rubrica.md`.
   - Depende de: T012, T014, T018.
   - Fuente normativa: `docs/referencias/02-Rubrica_PAIII_2026.xlsx`, hoja `Rubrica`; usar
@@ -330,7 +330,7 @@ las pruebas externas están documentadas y no ejecutadas; el PDF final se genera
     `Rubrica`; ninguna fila afirma aprobación académica; las no ejecutadas se marcan pendientes.
   - Evidencia: tabla revisada y nota de la fuente.
 
-- [ ] T020 [US4] Exportar el PDF definitivo y revisar visualmente después de la matriz.
+- [X] T020 [US4] Exportar el PDF definitivo y revisar visualmente después de la matriz.
   - Depende de: T016, T019.
   - Comandos: `make guide-pdf`; comprobar la preflight de imágenes y el PDF generado.
   - Revisión: páginas 1, la de arquitectura y la de la matriz; confirmar imágenes y diagrama legibles,
@@ -341,7 +341,7 @@ las pruebas externas están documentadas y no ejecutadas; el PDF final se genera
   - Evidencia: `docs/evidencia/007-aceptacion-integrada-demo/pdf-pagina-1.png`,
     `pdf-pagina-arquitectura.png`, `pdf-pagina-matriz.png`, hash del PDF y hash de la guía.
 
-- [ ] T021 [P] [US5] Crear `docs/evidencia/007-aceptacion-integrada-demo/pruebas-externas.md`.
+- [X] T021 [P] [US5] Crear `docs/evidencia/007-aceptacion-integrada-demo/pruebas-externas.md`.
   - Depende de: nada.
   - Contenido:
     - IA real: autorización explícita por corrida, presupuesto aprobado, proveedor/modelo, contenido
@@ -352,7 +352,7 @@ las pruebas externas están documentadas y no ejecutadas; el PDF final se genera
   - Comprobación: separa local/real y no declara ninguna ejecución.
   - Evidencia: documento.
 
-- [ ] T022 [US1] Crear `docs/evidencia/007-aceptacion-integrada-demo/README.md`.
+- [X] T022 [US1] Crear `docs/evidencia/007-aceptacion-integrada-demo/README.md`.
   - Depende de: T009, T011, T019, T020, T021.
   - Contenido: comandos, resultados observados, identidad de instancia, método de aislamiento con
     rutas temporales y comprobaciones de archivos/datos (sin `git status`), capturas, duración
@@ -362,13 +362,13 @@ las pruebas externas están documentadas y no ejecutadas; el PDF final se genera
   - Comprobación: distingue ejecutado de previsto; sin secretos; enlaces válidos.
   - Evidencia: documento.
 
-- [ ] T023 [US4] Actualizar `README.md` y `AGENTS.md` con la instancia de demo, `make demo-007*`,
+- [X] T023 [US4] Actualizar `README.md` y `AGENTS.md` con la instancia de demo, `make demo-007*`,
       `make guide-pdf` y el estado real de 007.
   - Depende de: T022.
   - Comprobación: no se declara envío real ni llamada pagada; se describen límites y comandos.
   - Evidencia: diff.
 
-- [ ] T024 [US4] Evaluar y, si corresponde, actualizar `.specify/memory/constitution.md`.
+- [X] T024 [US4] Evaluar y, si corresponde, actualizar `.specify/memory/constitution.md`.
   - Depende de: T023.
   - Regla: añadir una fila de **Parámetro** por la dependencia de desarrollo `markdown-it-py` y el
     mecanismo de instancia de demostración, sin cambiar principios ni versión. Si se concluye que no
@@ -376,7 +376,7 @@ las pruebas externas están documentadas y no ejecutadas; el PDF final se genera
   - Comprobación: la fila no altera principios; no se inventan aprobaciones del equipo.
   - Evidencia: diff o decisión registrada.
 
-- [ ] T025 [US4] Actualizar `docs/planificacion/007-ultimo-resultado.md` y
+- [X] T025 [US4] Actualizar `docs/planificacion/007-ultimo-resultado.md` y
       `docs/planificacion/handoff-007.md` con los resultados observados.
   - Depende de: T022–T024.
   - Contenido: bloques, tareas, dependencias, comandos, resultados, capturas, pendientes reales,
@@ -384,7 +384,7 @@ las pruebas externas están documentadas y no ejecutadas; el PDF final se genera
   - Comprobación: sin resultados inventados; sin marcar aprobaciones.
   - Evidencia: documentos finales.
 
-- [ ] T026 [US4] Verificación final y commit local de B4, sin push.
+- [X] T026 [US4] Verificación final y commit local de B4, sin push.
   - Depende de: T018, T020, T025.
   - Comandos:
     - `make check`
@@ -404,6 +404,19 @@ las pruebas externas están documentadas y no ejecutadas; el PDF final se genera
 **Checkpoint B4**: 007 cerrada documentalmente, con matriz, PDF final revisado y pendientes reales.
 
 ---
+
+## Ejecución observada (2026-11-24)
+
+| Bloque | Tareas | Resultado observado | Evidencia |
+|---|---|---|---|
+| B1 | T001–T007 | Instancia real preparada y segunda ejecución idempotente; unit `test_demo_007_seed.py` **5 passed**; guardas y contacto verificados | `docs/evidencia/007-aceptacion-integrada-demo/README.md`; commit `f18d9eb` |
+| B2 | T008–T012 | Recorrido `test_007_demo_journey.py` **1 passed (202.84 s, automatizado)**; garantías y panel de IA **50 passed**; 9 capturas | `capturas/`; commit `f18d9eb` |
+| B3 | T013–T018 | Diagrama SVG/PNG; guía de 9 páginas con 10 imágenes; PDF **2 passed**; revisión visual de páginas 1, 7 y 8 | PDF SHA-256 `ebba4050…`; guía SHA-256 `2223a291…`; commit `f18d9eb` |
+| B4 | T019–T026 | Matriz desde la rúbrica original; pruebas externas no ejecutadas; `make check` **900 passed, 48 deselected**; pre-commit verde; sin migraciones nuevas | Este commit de cierre; `docs/evidencia/007-aceptacion-integrada-demo/` |
+
+- No se ejecutaron envíos reales de Telegram ni llamadas pagadas.
+- La duración del recorrido es automatizada; el ensayo humano es recomendado y no bloqueante.
+- `demo-007/` permanece fuera de Git; `storage/` y `storage/demo` no se modificaron.
 
 ## Test Ownership
 

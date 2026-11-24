@@ -115,6 +115,15 @@ de 005 y cae a informe factual sin autorización. Toda la aceptación usa `StubT
 enviaron mensajes reales ni se hicieron llamadas pagadas. Evidencia:
 `docs/evidencia/006-corte-c/`.
 
+**007 Aceptación integrada implementada (2026-11-24):** `specs/007-aceptacion-integrada-demo/` define
+una instancia de demostración `demo-007/` con `SECGUARD_INSTANCE_ID=demo007`, Ollama local y Telegram
+`stub`. La preparación valida raíz e identidad en solo lectura, escribe el marcador con
+`--init-marker` antes de Alembic y reutiliza el corpus público, los documentos ficticios y un contacto
+ficticio. El recorrido usa importaciones #1/#2/#3 y reglas R1/R2, y cubre informe, PDF, envío manual,
+regla automática, omisión por falta de coincidencias, historial y persistencia tras reinicio. La guía
+se exporta a PDF con `markdown-it-py` (dependencia de desarrollo) y Chrome local; el SHA-256 identifica
+el PDF revisado y el de la guía usada. Evidencia: `docs/evidencia/007-aceptacion-integrada-demo/`.
+
 La interfaz es multipágina con renderizado del servidor: cabecera, barra lateral persistente en
 escritorio, menú desplegable en móvil y una sección visible por ruta. Las secciones son `/cases`,
 `/cases/new`, `/cases/{id}` (resumen), `/cases/{id}/documents`, `/cases/{id}/vulnerabilities`, `/cases/{id}/reports` y
@@ -319,6 +328,13 @@ la aplicación no ejecuta `create_all` al arrancar.
 - Una reclamación vencida se recupera una sola vez (`recovery_attempts`); la segunda queda `failed`
   con `recovery_exhausted`. `POST /cases/{id}/notification-rules/process` recupera y procesa solo ese
   caso; un GET nunca procesa y una evaluación reclamada por otra ejecución no se apropia.
+- La demo 007 usa `demo-007/`, `SECGUARD_INSTANCE_ID=demo007`, Ollama local y `SECGUARD_TELEGRAM_TRANSPORT=stub`.
+  La preparación valida antes de escribir, no crea la raíz con `mkdir` antes de `--validate` y no toca
+  `storage/` ni `storage/demo`. El contacto ficticio solo se aprovisiona con la instancia 007 y el
+  transporte simulado; no se expone en formularios.
+- El PDF de la guía se genera después de la última edición de la guía y la matriz. Su SHA-256 identifica
+  el artefacto revisado; una regeneración exige verificar el nuevo PDF y actualizar hash y evidencia. No
+  se exige igualdad binaria entre renderizados.
 - No se declaran resultados, métricas ni estados de CI antes de ejecutarlos.
 
 ## Spec Kit
