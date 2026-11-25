@@ -11,41 +11,83 @@
 </a>
 {% endmacro %}
 
-{% macro sidebar(nav_case, active_section) %}
-<nav aria-label="Navegación principal" class="flex flex-col gap-6">
-  <div>
-    <p class="px-3 text-xs font-semibold uppercase tracking-wide text-slate-500">General</p>
-    <ul class="mt-2 space-y-1">
-      <li>{{ nav_link("/cases", "Casos", "folder", active_section == "cases") }}</li>
-      <li>{{ nav_link("/cases/new", "Nuevo caso", "plus", active_section == "new") }}</li>
-    </ul>
-  </div>
+{% macro nav_caret(expanded) %}
+<span class="shrink-0 text-slate-400 transition-transform" {% if expanded %}style="transform: rotate(90deg)"{% endif %} aria-hidden="true" data-nav-caret>{{ icon("chevron", "h-4 w-4") }}</span>
+{% endmacro %}
 
+{% macro nav_group(id_prefix, key, label, expanded) %}
+<button
+  type="button"
+  data-nav-accordion
+  aria-expanded="{{ 'true' if expanded else 'false' }}"
+  aria-controls="{{ id_prefix }}-group-{{ key }}"
+  class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+>
+  <span class="truncate">{{ label }}</span>
+  {{ nav_caret(expanded) }}
+</button>
+{% endmacro %}
+
+{% macro case_group(id_prefix, nav_case, expanded) %}
+<button
+  type="button"
+  data-nav-accordion
+  aria-expanded="{{ 'true' if expanded else 'false' }}"
+  aria-controls="{{ id_prefix }}-group-case"
+  class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left transition-colors hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+>
+  <span class="min-w-0 flex-1">
+    <span class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Caso actual</span>
+    <span class="mt-1 block truncate text-sm font-semibold text-slate-900" title="{{ nav_case.title }}">{{ nav_case.title }}</span>
+  </span>
+  {{ nav_caret(expanded) }}
+</button>
+{% endmacro %}
+
+{% macro sidebar(nav_case, active_section, id_prefix="nav") %}
+{% set case_sections = ("summary", "documents", "chat", "vulnerabilities", "reports", "notifications", "rules", "destinations") %}
+{% set vulnerability_sections = ("vulnerabilities", "reports", "notifications", "rules") %}
+{% set cases_open = active_section in ("cases", "new") %}
+{% set case_open = nav_case and active_section in case_sections %}
+{% set vulnerabilities_open = nav_case and active_section in vulnerability_sections %}
+{% set administration_open = active_section in ("ai_settings", "ai_usage", "contacts") %}
+<nav aria-label="Navegación principal" class="flex flex-col gap-4">
   <div>
-    <p class="px-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Administración</p>
-    <ul class="mt-2 space-y-1">
-      <li>{{ nav_link("/settings/ai", "Configuración de IA", "settings", active_section == "ai_settings") }}</li>
-      <li>{{ nav_link("/settings/ai/usage", "Uso y comparativos de IA", "chart", active_section == "ai_usage") }}</li>
-      <li>{{ nav_link("/settings/contacts", "Contactos y canales", "users", active_section == "contacts") }}</li>
+    {{ nav_group(id_prefix, "cases", "Casos", cases_open) }}
+    <ul id="{{ id_prefix }}-group-cases" class="mt-1 space-y-1">
+      <li>{{ nav_link("/cases", "Listado de casos", "folder", active_section == "cases") }}</li>
+      <li>{{ nav_link("/cases/new", "Nuevo caso", "plus", active_section == "new") }}</li>
     </ul>
   </div>
 
   {% if nav_case %}
   <div>
-    <p class="px-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Caso abierto</p>
-    <p class="mt-2 truncate px-3 text-sm font-semibold text-slate-900" title="{{ nav_case.title }}">
-      {{ nav_case.title }}
-    </p>
-    <ul class="mt-2 space-y-1">
+    {{ case_group(id_prefix, nav_case, case_open) }}
+    <ul id="{{ id_prefix }}-group-case" class="mt-1 space-y-1">
       <li>{{ nav_link("/cases/" ~ nav_case.id, "Resumen", "home", active_section == "summary") }}</li>
       <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/documents", "Documentos", "document", active_section == "documents") }}</li>
-      <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/vulnerabilities", "Vulnerabilidades", "shield", active_section == "vulnerabilities") }}</li>
       <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/chat", "Consulta documental", "chat", active_section == "chat") }}</li>
-      <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/reports", "Informe ejecutivo", "chart", active_section == "reports") }}</li>
-      <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/notifications", "Informes y notificaciones", "send", active_section == "notifications") }}</li>
-      <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/notification-rules", "Reglas automáticas", "settings", active_section == "rules") }}</li>
+      <li>
+        {{ nav_group(id_prefix, "vulnerabilities", "Vulnerabilidades", vulnerabilities_open) }}
+        <ul id="{{ id_prefix }}-group-vulnerabilities" class="mt-1 space-y-1 border-l border-slate-200 pl-2">
+          <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/vulnerabilities", "Registros y carga", "shield", active_section == "vulnerabilities") }}</li>
+          <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/reports", "Informe ejecutivo", "chart", active_section == "reports") }}</li>
+          <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/notifications", "Informes y notificaciones", "send", active_section == "notifications") }}</li>
+          <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/notification-rules", "Reglas automáticas", "settings", active_section == "rules") }}</li>
+        </ul>
+      </li>
+      <li>{{ nav_link("/cases/" ~ nav_case.id ~ "/destinations", "Destinatarios", "users", active_section == "destinations") }}</li>
     </ul>
   </div>
   {% endif %}
+
+  <div>
+    {{ nav_group(id_prefix, "administration", "Administración", administration_open) }}
+    <ul id="{{ id_prefix }}-group-administration" class="mt-1 space-y-1">
+      <li>{{ nav_link("/settings/ai", "Configuración de IA", "settings", active_section == "ai_settings") }}</li>
+      <li>{{ nav_link("/settings/ai/usage", "Uso y comparativos de IA", "chart", active_section == "ai_usage") }}</li>
+      <li>{{ nav_link("/settings/contacts", "Contactos y canales", "users", active_section == "contacts") }}</li>
+    </ul>
+  </div>
 </nav>
 {% endmacro %}

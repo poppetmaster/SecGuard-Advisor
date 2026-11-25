@@ -122,7 +122,7 @@ def notifications_preview(
             "wide": True,
             **page(
                 title="Envío manual",
-                section="reports",
+                section="notifications",
                 case_id=context["case_id"],
                 case_title=context["case_title"],
                 crumbs=case_crumbs(
@@ -179,7 +179,7 @@ def notifications_confirm(
                 "wide": True,
                 **page(
                     title="Envío manual",
-                    section="reports",
+                    section="notifications",
                     case_id=context["case_id"],
                     case_title=context["case_title"],
                 ),
@@ -230,7 +230,7 @@ def notifications_send(
                 "wide": True,
                 **page(
                     title="Envío manual",
-                    section="reports",
+                    section="notifications",
                     case_id=context["case_id"],
                     case_title=context["case_title"],
                 ),
@@ -257,7 +257,7 @@ def notifications_history(request: Request, case_id: str):
             "wide": True,
             **page(
                 title="Informes y notificaciones",
-                section="reports",
+                section="notifications",
                 case_id=case_id,
                 case_title=case_title,
                 crumbs=case_crumbs(case_id, case_title, Crumb("Informes y notificaciones")),

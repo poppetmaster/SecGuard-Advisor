@@ -1,14 +1,42 @@
 /*
- * Menú lateral en móvil.
+ * Navegación: acordeones del menú y cajón móvil.
  *
- * El panel ya está en el documento (oculto). Se controla con atributos y foco:
- * abrir mueve el foco al panel, cerrar lo devuelve al botón. Escape, el fondo y
- * el botón de cerrar cierran el menú; elegir un destino también lo cierra.
+ * Los acordeones vienen del servidor con `aria-expanded` ya resuelto: los
+ * antecesores de la opción activa llegan abiertos y el resto cerrados. Aquí solo
+ * se aplica ese estado a los paneles y se alterna al pulsar el botón.
+ *
+ * El cajón móvil ya está en el documento (oculto). Se controla con atributos y
+ * foco: abrir mueve el foco al panel, cerrar lo devuelve al botón. Escape, el
+ * fondo y el botón de cerrar cierran el menú; elegir un destino también lo cierra.
  * No se inicializan componentes de Flowbite: los estilos son los del componente
  * y el comportamiento se limita a lo que la accesibilidad exige.
  */
 (function () {
   "use strict";
+
+  function apply(button, panel, expanded) {
+    button.setAttribute("aria-expanded", expanded ? "true" : "false");
+    panel.hidden = !expanded;
+    var caret = button.querySelector("[data-nav-caret]");
+    if (caret) {
+      caret.style.transform = expanded ? "rotate(90deg)" : "";
+    }
+  }
+
+  // Sin JavaScript los paneles quedan visibles y todas las opciones son alcanzables.
+  Array.prototype.forEach.call(
+    document.querySelectorAll("[data-nav-accordion]"),
+    function (button) {
+      var panel = document.getElementById(button.getAttribute("aria-controls"));
+      if (!panel) {
+        return;
+      }
+      apply(button, panel, button.getAttribute("aria-expanded") === "true");
+      button.addEventListener("click", function () {
+        apply(button, panel, button.getAttribute("aria-expanded") !== "true");
+      });
+    }
+  );
 
   var toggle = document.getElementById("nav-toggle");
   var drawer = document.getElementById("mobile-nav");

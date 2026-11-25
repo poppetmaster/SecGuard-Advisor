@@ -40,15 +40,12 @@
           >
           <span>SecGuard Advisor</span>
         </a>
-        <span class="ml-1 hidden shrink-0 items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-900 min-[360px]:inline-flex sm:px-2.5 sm:text-xs">
-          Escenario educativo
-        </span>
       </div>
     </header>
 
     <div class="mx-auto flex w-full max-w-7xl">
       <aside class="sticky top-16 hidden h-[calc(100vh-4rem)] w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 lg:block">
-        {{ sidebar(nav_case, active_section) }}
+        {{ sidebar(nav_case, active_section, "nav") }}
       </aside>
 
       <div id="mobile-nav" class="fixed inset-0 z-50 lg:hidden" hidden>
@@ -73,7 +70,7 @@
             </button>
           </div>
           <div class="px-3 py-5">
-            {{ sidebar(nav_case, active_section) }}
+            {{ sidebar(nav_case, active_section, "mobile-nav") }}
           </div>
         </div>
       </div>
