@@ -65,6 +65,12 @@ Valida en el navegador real: valor y habilitación del selector, activación con
 ausencia de error, guardado y retiro del vínculo, persistencia tras recargar y desactivación sin
 perder la verificación. Capturas: `docs/evidencia/ajuste-activacion-contactos/`.
 
+`tests/contract/test_contact_activation_guards.py` (4 pruebas): rollback cuando se degrada el estado y
+falla la activación, rechazo de estados desconocidos o mal escritos, render del estado revocado y
+recorrido completo activación → vínculo → `eligible_contacts`, incluido el retiro del vínculo. La
+tercera prueba fija además la decisión documentada en §5 sobre un contacto revocado con verificación
+previa.
+
 ### Evidencia RED/GREEN
 
 Las pruebas se ejecutaron contra el código original revirtiendo solo los dos archivos corregidos
@@ -92,9 +98,10 @@ uv run pre-commit run --all-files
 |---|---|
 | Ruff sobre las pruebas nuevas | All checks passed |
 | `tests/contract/test_contact_activation_routes.py` | 8 passed |
+| `tests/contract/test_contact_activation_guards.py` | 4 passed |
 | `tests/acceptance/test_contact_activation_browser.py` | 1 passed |
 | Suite afectada (6 archivos) | 20 passed en 14.77 s |
-| `make check` | 908 passed, 49 deselected en 33.25 s |
+| `make check` | 912 passed, 49 deselected en 32.64 s |
 | `pre-commit run --all-files` | verde |
 
 ## 5. Límites de la validación
@@ -108,6 +115,15 @@ uv run pre-commit run --all-files
   renderiza con `checked` fijo y la ruta usa `Form("on")`, el mismo patrón que este defecto. Se
   detectó al revisar plantillas y **no se modificó**: queda fuera del alcance pedido y no tiene
   prueba que lo cubra.
+- **Decisión abierta para el responsable:** un contacto `revocado` o `desactivado` que conserva
+  `verified_at` puede volver a `verified` desde el selector sin un código nuevo, porque la opción se
+  habilita con la verificación registrada (el mismo criterio que aplica el servidor). Antes esto era
+  imposible: la opción estaba siempre deshabilitada. Se considera reversión de un cambio manual de
+  estado, no una verificación nueva, y queda fijado por prueba. Si el criterio debe ser más estricto
+  —exigir código al reactivar— alcanza con habilitar la opción solo cuando
+  `contact.status == "verified"`.
+- `status=""` se trata como omitido y conserva el estado. El `<select>` no tiene opción vacía, así que
+  ningún formulario real envía ese valor.
 
 ## 6. Observación de higiene de pruebas
 
@@ -116,3 +132,25 @@ regeneran capturas dentro de `docs/evidencia/006-corte-b/` y
 `docs/evidencia/006-correcciones-corte-b/`, que están versionadas. Al ejecutar la suite afectada esas
 capturas aparecieron como modificadas; se restauraron con `git checkout --` y el árbol quedó limpio.
 No forma parte de este ajuste y no se cambió ese comportamiento.
+
+## 7. Verificación independiente
+
+Revisión independiente y de solo lectura sobre el commit `f37d6f2`, con el código base `6e02fc8` en una
+copia temporal (`git archive`), `PYTHONPATH` apuntando a la copia y sin modificar el espacio de trabajo.
+
+| Afirmación | Veredicto |
+|---|---|
+| C1 Activación de verificado con consentimiento conserva la verificación | PASS |
+| C2 Estado omitido conserva el persistido | PASS (en el base falla: 422 y degradación a `unverified`) |
+| C3 El selector representa el estado y no fabrica verificación | PASS (forjar `verified` → 422) |
+| C4 Restricciones de activación preservadas | PASS (rollback deja la fila intacta) |
+| C5 Vínculo refleja lo guardado y la ausencia retira la autorización | PASS |
+
+- **Bloqueantes: ninguno.**
+- Pruebas ejecutadas por el verificador: contrato `8 passed` en el candidato y `4 failed, 4 passed` en
+  el base; navegador `1 passed` en el candidato y `1 failed` en el base, en la aserción de opción
+  seleccionada deshabilitada; suite de 6 archivos `20 passed`; suite rápida `908 passed`.
+- Sus guardas adicionales se incorporaron como `tests/contract/test_contact_activation_guards.py`
+  (**4 passed**) y se ejecutaron en este espacio de trabajo antes de integrarlas.
+- El verificador no ejecutó `make check` ni `pre-commit`; esta sesión sí los ejecutó y sus resultados
+  son los de la tabla §4.
