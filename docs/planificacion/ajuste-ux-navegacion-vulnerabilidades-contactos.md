@@ -254,6 +254,13 @@ las tres categorías y el total, despliegue de acciones con enlaces, `max-height
 `none`, desplazamiento vertical y horizontal real, encabezado fijo, despliegue del texto largo, y
 ausencia de desborde de página y de errores de consola a 1440, 390 y 320.
 
+Comprobaciones añadidas tras la corrección: al pulsar «Datos no proporcionados» se navega con
+`reason=not_provided`, se conserva `import_id`, aparece el filtro activo y la tabla muestra
+«Mostrando filas 1–6 de 6», es decir, exactamente los registros que el bloque contó. El arranque del
+servidor de prueba espera `/healthz` con un límite de 20 s antes de navegar: la corrida dejó de ser
+intermitente (dos corridas consecutivas de 22,44 s y 22,55 s; cuatro corridas previas consecutivas en
+verde).
+
 ### 9.4 Límites
 
 - Chrome local únicamente; no se probaron otros navegadores.

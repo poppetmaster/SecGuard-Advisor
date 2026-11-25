@@ -10,6 +10,8 @@ from __future__ import annotations
 import socket
 import threading
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -165,7 +167,18 @@ def _serve(app) -> tuple[uvicorn.Server, threading.Thread, str]:
     while not server.started and time.monotonic() < deadline:
         time.sleep(0.05)
     assert server.started
-    return server, thread, f"http://127.0.0.1:{port}"
+    base = f"http://127.0.0.1:{port}"
+    health_deadline = time.monotonic() + 20
+    last_error: Exception | None = None
+    while time.monotonic() < health_deadline:
+        try:
+            with urllib.request.urlopen(f"{base}/healthz", timeout=1) as response:
+                if response.status == 200:
+                    return server, thread, base
+        except (urllib.error.URLError, OSError) as error:
+            last_error = error
+        time.sleep(0.05)
+    raise AssertionError(f"la aplicación no respondió en /healthz: {last_error}")
 
 
 class _Watch:
@@ -396,6 +409,17 @@ def test_ux_navigation_vulnerabilities_and_destinations_browser(
             page.locator("[data-metric-card='total']").scroll_into_view_if_needed()
             page.screenshot(path=str(EVIDENCE / "03-vulnerabilidades-tarjetas.png"))
             panel.screenshot(path=str(EVIDENCE / "09-informacion-reporte.png"))
+
+            # The category link filters exactly the records the panel counted.
+            panel.locator("a[href*='reason=not_provided']").click()
+            page.wait_for_load_state("networkidle")
+            assert "reason=not_provided" in page.url
+            assert "import_id=" in page.url
+            filtered = page.locator("body").inner_text()
+            assert "Información: Datos no proporcionados" in filtered
+            assert "Mostrando filas 1\N{EN DASH}6 de 6" in filtered
+            page.goto(vuln_url, wait_until="networkidle")
+            assert page.locator("#vulnerabilities-panel").count() == 1
 
             # Opening the sibling "Casos" group above closed the case tree; reopen it so the
             # nested vulnerabilities group is reachable again.
