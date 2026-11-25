@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select
+from urllib.parse import urlencode
 
-from secguard_advisor.cases.scope import CaseNotFoundError, resolve_case_scope
-from secguard_advisor.db.models import Case, ContactCaseLink
+from fastapi import APIRouter, Form, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from secguard_advisor.cases.scope import (
+    CaseNotFoundError,
+    require_case,
+    resolve_case_scope,
+)
 from secguard_advisor.notifications.channels.base import TelegramError
 from secguard_advisor.notifications.channels.telegram import build_transport
 from secguard_advisor.notifications.contacts import (
+    CHAT_TYPE_LABELS,
+    CONSENT_LABELS,
+    CONTACT_STATUS_LABELS,
+    PER_PAGE,
     authorize_case,
+    contact_link_counts,
+    contact_links_page,
     create_contact,
+    destination_page,
+    get_contact,
     list_contacts,
     mask_chat_id,
     set_active,
@@ -21,9 +33,11 @@ from secguard_advisor.notifications.contacts import (
 )
 from secguard_advisor.notifications.errors import NotificationError
 from secguard_advisor.notifications.verification import confirm_verification, start_verification
-from secguard_advisor.web.navigation import Crumb, page
+from secguard_advisor.web.navigation import Crumb, case_crumbs, page
 
 router = APIRouter(tags=["contacts"])
+
+ONLY_OPTIONS = ("", "authorized", "pending")
 
 
 def _templates(request: Request):
@@ -34,6 +48,32 @@ def _transport(request: Request):
     if request.app.state.telegram_transport is None:
         request.app.state.telegram_transport = build_transport(request.app.state.settings)
     return request.app.state.telegram_transport
+
+
+def _not_found(request: Request, message: str):
+    return _templates(request).TemplateResponse(
+        request=request,
+        name="errors/404.html",
+        context={"message": message},
+        status_code=404,
+    )
+
+
+def _page_state(page_number: int, total: int) -> tuple[int, int]:
+    """Clamp the requested page to the available range and return both numbers."""
+    total_pages = max(1, (total + PER_PAGE - 1) // PER_PAGE)
+    return min(max(1, page_number), total_pages), total_pages
+
+
+def _page_href(page_number: int, params: dict[str, str]) -> str:
+    values = {"page": str(page_number)}
+    values.update({key: value for key, value in params.items() if value})
+    return f"?{urlencode(values)}"
+
+
+def _query_suffix(params: dict[str, str | int]) -> str:
+    values = {key: str(value) for key, value in params.items() if value not in (None, "")}
+    return f"?{urlencode(values)}" if values else ""
 
 
 def _fail(session, exc: Exception) -> None:
@@ -51,58 +91,33 @@ def _contacts_view(
     error: str | None = None,
     message: str | None = None,
     status: int = 200,
-    case_id: str | None = None,
 ):
-    contacts = []
-    all_cases = list(session.scalars(select(Case).order_by(Case.title)))
-    case_titles = {item.id: item.title for item in all_cases}
-    for contact in list_contacts(session):
-        links = list(
-            session.query(ContactCaseLink).filter(ContactCaseLink.contact_id == contact.id)
-        )
-        contacts.append(
-            {
-                "id": contact.id,
-                "alias": contact.alias,
-                "chat_type": contact.chat_type,
-                "chat_type_label": {
-                    "private": "Privado",
-                    "group": "Grupo",
-                    "supergroup": "Supergrupo",
-                    "channel": "Canal",
-                }.get(contact.chat_type, contact.chat_type),
-                "status_label": {
-                    "unverified": "Sin verificar",
-                    "verified": "Verificado",
-                    "revoked": "Revocado",
-                    "disabled": "Desactivado",
-                }.get(contact.status, contact.status),
-                "consent_label": {
-                    "pending": "Pendiente",
-                    "granted": "Otorgado",
-                    "revoked": "Revocado",
-                }.get(contact.consent_status, contact.consent_status),
-                "masked_chat": mask_chat_id(contact.chat_id),
-                "status": contact.status,
-                "consent_status": contact.consent_status,
-                "can_select_verified": contact.verified_at is not None,
-                "active": contact.active,
-                "verified_at": contact.verified_at,
-                "verified_by": contact.verified_by,
-                "cases": [link.case_id for link in links if link.authorized],
-                "case_titles": [
-                    case_titles.get(link.case_id, link.case_id) for link in links if link.authorized
-                ],
-            }
-        )
-    cases = list(session.scalars(__import__("sqlalchemy").select(Case).order_by(Case.title)))
+    contacts = list_contacts(session)
+    link_counts = contact_link_counts(session, [contact.id for contact in contacts])
+    rows = [
+        {
+            "id": contact.id,
+            "alias": contact.alias,
+            "chat_type": contact.chat_type,
+            "chat_type_label": CHAT_TYPE_LABELS.get(contact.chat_type, contact.chat_type),
+            "status_label": CONTACT_STATUS_LABELS.get(contact.status, contact.status),
+            "consent_label": CONSENT_LABELS.get(contact.consent_status, contact.consent_status),
+            "masked_chat": mask_chat_id(contact.chat_id),
+            "status": contact.status,
+            "consent_status": contact.consent_status,
+            "can_select_verified": contact.verified_at is not None,
+            "active": contact.active,
+            "verified_at": contact.verified_at,
+            "verified_by": contact.verified_by,
+            "link_count": link_counts.get(contact.id, 0),
+        }
+        for contact in contacts
+    ]
     return _templates(request).TemplateResponse(
         request=request,
         name="contacts/index.html",
         context={
-            "contacts": contacts,
-            "cases": cases,
-            "case_id": case_id,
+            "contacts": rows,
             "error": error,
             "message": message,
             **page(
@@ -119,6 +134,111 @@ def _contacts_view(
 def contacts_index(request: Request):
     with request.app.state.session_factory() as session:
         return _contacts_view(session, request)
+
+
+@router.get("/settings/contacts/{contact_id}/links", response_class=HTMLResponse)
+def contacts_links_view(
+    request: Request,
+    contact_id: str,
+    q: str = "",
+    page_number: int = Query(1, alias="page"),
+):
+    with request.app.state.session_factory() as session:
+        try:
+            contact = get_contact(session, contact_id)
+        except NotificationError as exc:
+            return _not_found(request, exc.message)
+        offset = (max(1, page_number) - 1) * PER_PAGE
+        rows, total = contact_links_page(session, contact_id, q, offset, PER_PAGE)
+        page_number, total_pages = _page_state(page_number, total)
+        if offset != (page_number - 1) * PER_PAGE:
+            offset = (page_number - 1) * PER_PAGE
+            rows, total = contact_links_page(session, contact_id, q, offset, PER_PAGE)
+        return _templates(request).TemplateResponse(
+            request=request,
+            name="contacts/links.html",
+            context={
+                "contact": {
+                    "id": contact.id,
+                    "alias": contact.alias,
+                    "masked_chat": mask_chat_id(contact.chat_id),
+                    "chat_type_label": CHAT_TYPE_LABELS.get(contact.chat_type, contact.chat_type),
+                    "status_label": CONTACT_STATUS_LABELS.get(contact.status, contact.status),
+                    "consent_label": CONSENT_LABELS.get(
+                        contact.consent_status, contact.consent_status
+                    ),
+                    "active": contact.active,
+                },
+                "rows": rows,
+                "q": q,
+                "total": total,
+                "page_number": page_number,
+                "total_pages": total_pages,
+                "prev_href": _page_href(page_number - 1, {"q": q}) if page_number > 1 else "",
+                "next_href": (
+                    _page_href(page_number + 1, {"q": q}) if page_number < total_pages else ""
+                ),
+                **page(
+                    title="Vinculaciones",
+                    section="contacts",
+                    crumbs=(
+                        Crumb("Administración"),
+                        Crumb("Contactos y canales", "/settings/contacts"),
+                        Crumb("Vinculaciones"),
+                    ),
+                ),
+            },
+        )
+
+
+@router.get("/cases/{case_id}/destinations", response_class=HTMLResponse)
+def case_destinations_view(
+    request: Request,
+    case_id: str,
+    q: str = "",
+    only: str = "",
+    page_number: int = Query(1, alias="page"),
+):
+    with request.app.state.session_factory() as session:
+        try:
+            scope = resolve_case_scope(session, case_id)
+            case = require_case(session, scope)
+        except CaseNotFoundError:
+            return _not_found(request, "No encontrado en este caso.")
+        only = only if only in ONLY_OPTIONS else ""
+        offset = (max(1, page_number) - 1) * PER_PAGE
+        rows, total = destination_page(session, case_id, q, only, offset, PER_PAGE)
+        page_number, total_pages = _page_state(page_number, total)
+        if offset != (page_number - 1) * PER_PAGE:
+            offset = (page_number - 1) * PER_PAGE
+            rows, total = destination_page(session, case_id, q, only, offset, PER_PAGE)
+        params = {"q": q, "only": only}
+        return _templates(request).TemplateResponse(
+            request=request,
+            name="destinations/index.html",
+            context={
+                "case_id": case.id,
+                "case_title": case.title,
+                "rows": rows,
+                "q": q,
+                "only": only,
+                "total": total,
+                "page_number": page_number,
+                "total_pages": total_pages,
+                "prev_href": _page_href(page_number - 1, params) if page_number > 1 else "",
+                "next_href": (
+                    _page_href(page_number + 1, params) if page_number < total_pages else ""
+                ),
+                "form_query": _query_suffix({**params, "page": page_number}),
+                **page(
+                    title="Destinatarios",
+                    section="destinations",
+                    case_id=case.id,
+                    case_title=case.title,
+                    crumbs=case_crumbs(case.id, case.title, Crumb("Destinatarios")),
+                ),
+            },
+        )
 
 
 @router.post("/settings/contacts", response_class=HTMLResponse)
@@ -212,6 +332,7 @@ def contacts_case_link(
     case_id: str,
     contact_id: str,
     authorized: str = Form(""),
+    next: str = Form(""),
 ):
     with request.app.state.session_factory() as session:
         try:
@@ -223,5 +344,9 @@ def contacts_case_link(
         except (CaseNotFoundError, NotificationError) as exc:
             session.rollback()
             message = getattr(exc, "message", "No encontrado.")
-            return _contacts_view(session, request, error=message, status=422, case_id=case_id)
-        return _contacts_view(session, request, message="Vinculación actualizada.", case_id=case_id)
+            return _contacts_view(session, request, error=message, status=422)
+        if next == "destinations":
+            query = request.url.query
+            target = f"/cases/{case_id}/destinations" + (f"?{query}" if query else "")
+            return RedirectResponse(target, status_code=303)
+        return _contacts_view(session, request, message="Vinculación actualizada.")

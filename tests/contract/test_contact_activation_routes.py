@@ -193,24 +193,25 @@ def test_case_authorization_saved_and_withdrawn(report_context) -> None:
     transport = StubTelegramTransport()
     contact_id, _ = _create_contact(report_context, verify=True, consent="granted")
     link_action = f"/cases/{report_context.case_id}/contacts/{contact_id}"
+    destinations = f"/cases/{report_context.case_id}/destinations"
     with TestClient(create_app(report_context.settings, ollama_probe=lambda: False)) as client:
         client.app.state.telegram_transport = transport
-        page = client.get("/settings/contacts")
-        assert "checked" not in _form(page.text, link_action)
+        page = client.get(destinations)
+        assert 'name="authorized" value="on" checked' not in page.text
 
         granted = client.post(link_action, data={"authorized": "on"}, headers=ORIGIN)
         assert granted.status_code == 200
         link = _case_link(client, contact_id, report_context.case_id)
         assert link is not None and link.authorized is True
-        page = client.get("/settings/contacts")
-        assert 'name="authorized" checked' in _form(page.text, link_action)
+        page = client.get(destinations)
+        assert 'name="authorized" value="on" checked' in page.text
 
         withdrawn = client.post(link_action, data={}, headers=ORIGIN)
         assert withdrawn.status_code == 200
         link = _case_link(client, contact_id, report_context.case_id)
         assert link is not None and link.authorized is False
-        page = client.get("/settings/contacts")
-        assert "checked" not in _form(page.text, link_action)
+        page = client.get(destinations)
+        assert 'name="authorized" value="on" checked' not in page.text
 
 
 def test_authorized_links_are_rendered_per_contact(report_context) -> None:
@@ -228,13 +229,13 @@ def test_authorized_links_are_rendered_per_contact(report_context) -> None:
             data={"authorized": "on"},
             headers=ORIGIN,
         )
-        page = client.get("/settings/contacts")
-        assert 'name="authorized" checked' in _form(
-            page.text, f"/cases/{report_context.case_id}/contacts/{first}"
-        )
-        assert "checked" not in _form(
-            page.text, f"/cases/{report_context.case_id}/contacts/{second}"
-        )
+        destinations = f"/cases/{report_context.case_id}/destinations"
+        first_page = client.get(f"{destinations}?q=Uno")
+        second_page = client.get(f"{destinations}?q=Dos")
+        assert "Uno" in first_page.text and "Dos" not in first_page.text
+        assert 'name="authorized" value="on" checked' in first_page.text
+        assert "Dos" in second_page.text
+        assert 'name="authorized" value="on" checked' not in second_page.text
         with client.app.state.session_factory() as session:
             assert (
                 session.scalar(select(ContactCaseLink).where(ContactCaseLink.contact_id == second))

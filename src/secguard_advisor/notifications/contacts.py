@@ -6,7 +6,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from secguard_advisor.db.models import Case, ContactCaseLink, ContactChannel, utc_now_iso
@@ -15,6 +15,31 @@ from secguard_advisor.notifications.errors import NotificationError
 CHAT_ID_PATTERN = re.compile(r"^-?\d{3,64}$")
 CONTACT_STATUSES = ("unverified", "verified", "revoked", "disabled")
 CONSENT_STATUSES = ("pending", "granted", "revoked")
+PER_PAGE = 20
+CONTACT_STATUS_LABELS = {
+    "unverified": "Sin verificar",
+    "verified": "Verificado",
+    "revoked": "Revocado",
+    "disabled": "Desactivado",
+}
+CONSENT_LABELS = {"pending": "Pendiente", "granted": "Otorgado", "revoked": "Revocado"}
+CHAT_TYPE_LABELS = {
+    "private": "Privado",
+    "group": "Grupo",
+    "supergroup": "Supergrupo",
+    "channel": "Canal",
+}
+ELIGIBILITY_REASON_LABELS = {
+    "contact_unverified": "Contacto sin verificar o inactivo",
+    "consent_missing": "Falta consentimiento",
+    "case_not_authorized": "No autorizado para este caso",
+}
+
+
+def _like_pattern(value: str) -> str:
+    """Escape user text so ``%`` and ``_`` are searched literally."""
+    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
 def chat_fingerprint(bot_id: str, chat_id: str) -> str:
@@ -72,6 +97,109 @@ def create_contact(
 
 def list_contacts(session: Session) -> list[ContactChannel]:
     return list(session.scalars(select(ContactChannel).order_by(ContactChannel.alias)))
+
+
+def contact_link_counts(session: Session, contact_ids: list[str]) -> dict[str, int]:
+    """Persisted links per contact resolved in one grouped query, zero included."""
+    counts = {contact_id: 0 for contact_id in contact_ids}
+    if not contact_ids:
+        return counts
+    for contact_id, total in session.execute(
+        select(ContactCaseLink.contact_id, func.count())
+        .where(ContactCaseLink.contact_id.in_(contact_ids))
+        .group_by(ContactCaseLink.contact_id)
+    ).all():
+        counts[contact_id] = total
+    return counts
+
+
+def contact_links_page(
+    session: Session, contact_id: str, query: str, offset: int, limit: int
+) -> tuple[list[tuple[Case, ContactCaseLink]], int]:
+    """One page of persisted links of a contact joined to their case, plus the total."""
+    condition = ContactCaseLink.contact_id == contact_id
+    text = (query or "").strip()
+    if text:
+        condition = and_(condition, Case.title.ilike(_like_pattern(text), escape="\\"))
+    total = (
+        session.scalar(
+            select(func.count())
+            .select_from(ContactCaseLink)
+            .join(Case, Case.id == ContactCaseLink.case_id)
+            .where(condition)
+        )
+        or 0
+    )
+    rows = session.execute(
+        select(Case, ContactCaseLink)
+        .join(Case, Case.id == ContactCaseLink.case_id)
+        .where(condition)
+        .order_by(Case.title, Case.id)
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    return [(case, link) for case, link in rows], total
+
+
+def destination_page(
+    session: Session, case_id: str, query: str, only: str, offset: int, limit: int
+) -> tuple[list[dict], int]:
+    """One page of directory contacts with their authorization for one case."""
+    link_condition = and_(
+        ContactCaseLink.contact_id == ContactChannel.id, ContactCaseLink.case_id == case_id
+    )
+    conditions = []
+    text = (query or "").strip()
+    if text:
+        pattern = _like_pattern(text)
+        conditions.append(
+            or_(
+                ContactChannel.alias.ilike(pattern, escape="\\"),
+                ContactChannel.chat_id.ilike(pattern, escape="\\"),
+            )
+        )
+    if only == "authorized":
+        conditions.append(ContactCaseLink.authorized.is_(True))
+    elif only == "pending":
+        conditions.append(
+            or_(ContactCaseLink.contact_id.is_(None), ContactCaseLink.authorized.is_(False))
+        )
+    total = (
+        session.scalar(
+            select(func.count())
+            .select_from(ContactChannel)
+            .outerjoin(ContactCaseLink, link_condition)
+            .where(*conditions)
+        )
+        or 0
+    )
+    rows = session.execute(
+        select(ContactChannel, ContactCaseLink)
+        .outerjoin(ContactCaseLink, link_condition)
+        .where(*conditions)
+        .order_by(ContactChannel.alias, ContactChannel.id)
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    destinations = []
+    for contact, link in rows:
+        authorized = link is not None and link.authorized
+        reason = eligibility_reason(contact, authorized=authorized)
+        destinations.append(
+            {
+                "id": contact.id,
+                "alias": contact.alias,
+                "masked_chat": mask_chat_id(contact.chat_id),
+                "chat_type_label": CHAT_TYPE_LABELS.get(contact.chat_type, contact.chat_type),
+                "status_label": CONTACT_STATUS_LABELS.get(contact.status, contact.status),
+                "consent_label": CONSENT_LABELS.get(contact.consent_status, contact.consent_status),
+                "active": contact.active,
+                "authorized": authorized,
+                "reason": reason,
+                "reason_label": ELIGIBILITY_REASON_LABELS.get(reason) if reason else None,
+            }
+        )
+    return destinations, total
 
 
 def get_contact(session: Session, contact_id: str) -> ContactChannel:
@@ -144,18 +272,36 @@ def case_link(session: Session, contact_id: str, case_id: str) -> ContactCaseLin
     return session.get(ContactCaseLink, (contact_id, case_id))
 
 
-def eligibility_error(session: Session, *, contact: ContactChannel, case_id: str) -> str | None:
-    """Return the safe reason why a contact cannot receive a report, or ``None``."""
+def _contact_reason(contact: ContactChannel) -> str | None:
+    """Contact-level reason, independent of any case authorization."""
     if contact.status != "verified":
         return "contact_unverified"
     if contact.consent_status != "granted":
         return "consent_missing"
     if not contact.active:
         return "contact_unverified"
-    link = case_link(session, contact.id, case_id)
-    if link is None or not link.authorized:
-        return "case_not_authorized"
     return None
+
+
+def eligibility_reason(contact: ContactChannel, *, authorized: bool) -> str | None:
+    """Safe reason why a contact cannot receive a report, without database access.
+
+    Mirrors the guard order of :func:`eligibility_error` so a page can label every
+    row from an already loaded contact and link.
+    """
+    reason = _contact_reason(contact)
+    if reason is not None:
+        return reason
+    return None if authorized else "case_not_authorized"
+
+
+def eligibility_error(session: Session, *, contact: ContactChannel, case_id: str) -> str | None:
+    """Return the safe reason why a contact cannot receive a report, or ``None``."""
+    reason = _contact_reason(contact)
+    if reason is not None:
+        return reason
+    link = case_link(session, contact.id, case_id)
+    return eligibility_reason(contact, authorized=link is not None and link.authorized)
 
 
 def is_eligible(session: Session, *, contact: ContactChannel, case_id: str) -> bool:
