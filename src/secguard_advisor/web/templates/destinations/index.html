@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Destinatarios — SecGuard Advisor{% endblock %}
+{% block content %}
+
+<section class="mt-4">
+  <p class="text-sm text-slate-600">Autorizá o retirá contactos para este caso. La búsqueda y la paginación se resuelven en el servidor: el directorio completo no se carga. Las demás vinculaciones del contacto no cambian.</p>
+  <form method="get" action="/cases/{{ case_id }}/destinations" class="mt-3 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <label class="text-sm" for="destinations-q">Buscar por alias o identificador de chat
+      <input class="mt-1 w-full min-w-56 rounded-lg border border-slate-300 px-3 py-2 text-sm" id="destinations-q" type="search" name="q" value="{{ q }}">
+    </label>
+    <label class="text-sm" for="destinations-only">Autorización
+      <select class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" id="destinations-only" name="only">
+        <option value="" {% if not only %}selected{% endif %}>Todos</option>
+        <option value="authorized" {% if only == "authorized" %}selected{% endif %}>Autorizados</option>
+        <option value="pending" {% if only == "pending" %}selected{% endif %}>Sin autorizar</option>
+      </select>
+    </label>
+    <button type="submit" class="inline-flex items-center rounded-lg bg-blue-800 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Filtrar</button>
+  </form>
+</section>
+
+{% if rows %}
+<div class="mt-4 space-y-3">
+  {% for row in rows %}
+  <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="font-semibold text-slate-900">{{ row.alias }}</h2>
+        <p class="text-sm text-slate-600">{{ row.masked_chat }} · {{ row.chat_type_label }}</p>
+        <p class="mt-1 text-xs text-slate-500">Estado: {{ row.status_label }} · Consentimiento: {{ row.consent_label }} · Activo: {{ "Sí" if row.active else "No" }}</p>
+      </div>
+      <form method="post" action="/cases/{{ case_id }}/contacts/{{ row.id }}{{ form_query }}">
+        <input type="hidden" name="next" value="destinations">
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="authorized" value="on" {% if row.authorized %}checked{% endif %}> Autorizado para este caso</label>
+        <button type="submit" class="mt-2 inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Guardar</button>
+      </form>
+    </div>
+    {% if row.reason_label %}
+    <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">No elegible: {{ row.reason_label }}</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+
+{% if total_pages > 1 %}
+<nav class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600" aria-label="Paginación de destinatarios">
+  <p>Página {{ page_number }} de {{ total_pages }} · {{ total }} {{ "contacto" if total == 1 else "contactos" }}</p>
+  <div class="flex gap-2">
+    {% if prev_href %}<a class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-50" href="{{ prev_href }}">Anterior</a>{% endif %}
+    {% if next_href %}<a class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-50" href="{{ next_href }}">Siguiente</a>{% endif %}
+  </div>
+</nav>
+{% endif %}
+{% else %}
+<p class="mt-4 rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-600">
+  {% if q %}Sin contactos para esta búsqueda.
+  {% elif only %}Sin contactos con ese filtro de autorización.
+  {% else %}Sin contactos registrados.{% endif %}
+</p>
+{% endif %}
+{% endblock %}
