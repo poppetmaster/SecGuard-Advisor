@@ -1,45 +1,67 @@
-{% macro rows_table(rows, rows_truncated) %}
+{% macro rows_table(rows, rows_truncated=False, pagination=None) %}
 {% set indicator_labels = {"positive": "Positivo", "negative_no_info": "Negativo/no informado", "indeterminate": "Indeterminado"} %}
-<div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-white">
-  <table class="min-w-full divide-y divide-slate-200 text-sm">
-    <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+<div class="mt-4 max-h-[32rem] overflow-auto rounded-lg border border-slate-200 bg-white">
+  <table class="min-w-[72rem] divide-y divide-slate-200 text-sm">
+    <caption class="sr-only">Registros de la instantánea seleccionada</caption>
+    <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
       <tr>
-        <th class="px-3 py-3">Activo</th>
-        <th class="px-3 py-3">Título</th>
-        <th class="px-3 py-3">QID</th>
-        <th class="px-3 py-3">Estado</th>
-        <th class="px-3 py-3">Severidad</th>
-        <th class="px-3 py-3">Prioridad</th>
-        <th class="px-3 py-3">Indicadores</th>
-        <th class="px-3 py-3">CVE</th>
-        <th class="px-3 py-3">Detecciones</th>
+        <th scope="col" class="sticky top-0 z-10 min-w-40 bg-slate-50 px-3 py-2">Activo</th>
+        <th scope="col" class="sticky top-0 z-10 min-w-64 bg-slate-50 px-3 py-2">Título</th>
+        <th scope="col" class="sticky top-0 z-10 min-w-24 bg-slate-50 px-3 py-2 text-right">QID</th>
+        <th scope="col" class="sticky top-0 z-10 min-w-28 bg-slate-50 px-3 py-2">Estado</th>
+        <th scope="col" class="sticky top-0 z-10 min-w-32 bg-slate-50 px-3 py-2 text-right">Severidad</th>
+        <th scope="col" class="sticky top-0 z-10 min-w-48 bg-slate-50 px-3 py-2">Prioridad</th>
+        <th scope="col" class="sticky top-0 z-10 min-w-52 bg-slate-50 px-3 py-2">Indicadores</th>
+        <th scope="col" class="sticky top-0 z-10 min-w-40 bg-slate-50 px-3 py-2">CVE</th>
+        <th scope="col" class="sticky top-0 z-10 min-w-36 bg-slate-50 px-3 py-2">Detecciones</th>
       </tr>
     </thead>
     <tbody class="divide-y divide-slate-100">
       {% for row in rows %}
-      <tr>
-        <td class="px-3 py-3 font-medium text-slate-900">{{ row.asset }}</td>
-        <td class="px-3 py-3 text-slate-700">{{ row.title }}</td>
-        <td class="px-3 py-3 font-mono text-xs text-slate-700">{{ row.qid }}</td>
-        <td class="px-3 py-3 text-slate-700">{{ row.status }}</td>
-        <td class="px-3 py-3 text-slate-700"><span class="font-mono">{{ row.severity_level }}</span> · {{ row.severity_label }}</td>
-        <td class="px-3 py-3 text-slate-700">
+      <tr class="align-top" data-row-number="{{ row.row_number }}">
+        <td class="px-3 py-2">
+          <span class="block max-w-40 truncate font-medium text-slate-900" title="{{ row.asset }}" aria-label="{{ row.asset }}">{{ row.asset }}</span>
+        </td>
+        <td class="px-3 py-2">
+          <span class="block max-w-64 truncate text-slate-700" title="{{ row.title }}" aria-label="{{ row.title }}">{{ row.title }}</span>
+        </td>
+        <td class="px-3 py-2 text-right font-mono text-xs text-slate-700">{{ row.qid }}</td>
+        <td class="px-3 py-2 text-slate-700">{{ row.status }}</td>
+        <td class="px-3 py-2 text-right text-slate-700"><span class="font-mono">{{ row.severity_level }}</span> · {{ row.severity_label }}</td>
+        <td class="px-3 py-2 text-slate-700">
           {% if row.priority %}Prioritaria: explotabilidad y malware{% else %}No{% endif %}
           {% if row.priority_reason %}<span class="block text-xs text-slate-500">{{ row.priority_reason }}</span>{% endif %}
           {% if row.priority and row.status_group == "fixed" %}<span class="block text-xs text-amber-700">Antecedente prioritario; no es remediación pendiente.</span>{% endif %}
         </td>
-        <td class="px-3 py-3 text-xs text-slate-700">
+        <td class="px-3 py-2 text-xs text-slate-700">
           Explotabilidad: {{ indicator_labels.get(row.exploitability, row.exploitability) }}<br>
           Malware: {{ indicator_labels.get(row.malware, row.malware) }}
         </td>
-        <td class="px-3 py-3 font-mono text-xs text-slate-700">{{ row.cves|join(", ") if row.cves else "—" }}</td>
-        <td class="px-3 py-3 text-xs text-slate-600">{{ row.first_detected or "—" }}<br>{{ row.last_detected or "—" }}</td>
+        <td class="px-3 py-2 font-mono text-xs text-slate-700">
+          {% if row.cves %}
+          <span class="block max-w-40 truncate" title="{{ row.cves|join(', ') }}" aria-label="CVE: {{ row.cves|join(', ') }}">{{ row.cves|join(", ") }}</span>
+          {% else %}—{% endif %}
+        </td>
+        <td class="px-3 py-2 text-xs text-slate-600">{{ row.first_detected or "—" }}<br>{{ row.last_detected or "—" }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
-{% if rows_truncated %}
+{% if pagination %}
+<div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700">
+  <p>Mostrando filas {{ pagination.first_row }}–{{ pagination.last_row }} de {{ pagination.total }} coincidencias.</p>
+  <nav class="flex flex-wrap items-center gap-2" aria-label="Paginación de registros">
+    {% if pagination.previous_url %}
+    <a class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50" href="{{ pagination.previous_url }}">Anterior</a>
+    {% endif %}
+    <span class="text-xs text-slate-600">Página {{ pagination.page }} de {{ pagination.last_page }}</span>
+    {% if pagination.next_url %}
+    <a class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50" href="{{ pagination.next_url }}">Siguiente</a>
+    {% endif %}
+  </nav>
+</div>
+{% elif rows_truncated %}
 <p class="mt-2 text-xs text-slate-600">Vista limitada a las primeras filas; los conteos no se limitan.</p>
 {% endif %}
 {% endmacro %}

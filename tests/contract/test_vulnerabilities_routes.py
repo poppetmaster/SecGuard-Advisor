@@ -84,6 +84,7 @@ def test_section_form_and_navigation(client) -> None:
     assert section.status_code == 200
     assert "Vulnerabilidades" in section.text
     assert "Sin importaciones confirmadas" in section.text
+    assert '<div class="mx-auto w-full max-w-7xl">' in section.text
     assert f"/cases/{case_id}/vulnerabilities/imports/new" in section.text
     assert form.status_code == 200
     assert "Validar archivo" in form.text
@@ -102,6 +103,8 @@ def test_valid_upload_preview_confirm_and_idempotency(client) -> None:
     assert "Listo para confirmar" in preview.text
     assert "Confirmar importación" in preview.text
     assert "Synthetic one" in preview.text
+    assert ">Instantánea completa</p>" in preview.text
+    assert "Registros con información por aclarar" in preview.text
     records = _records(client, case_id)
     assert len(records) == 1
     import_id = records[0].id
@@ -326,7 +329,7 @@ def test_history_selector_persists_selected_snapshot(client) -> None:
     assert selected.status_code == 200
     assert "Synthetic one" in selected.text
     assert "Histórica" in selected.text
-    assert "5</span> detectados" in selected.text
+    assert "5 válidos · 0 inválidos" in selected.text
     assert f'value="{first_id}" selected' in selected.text
 
     reloaded = client.get(
@@ -404,7 +407,7 @@ def test_filters_keep_snapshot_and_filtered_counts(client) -> None:
     assert "Synthetic one" not in fixed.text
     assert "Estado: Fixed" in fixed.text
     assert f'name="import_id" value="{import_id}"' in fixed.text
-    assert "1</span> detectados" in fixed.text
+    assert "1 válidos · 0 inválidos" in fixed.text
 
     severity = client.get(
         f"/cases/{case_id}/vulnerabilities",
@@ -422,7 +425,8 @@ def test_filters_keep_snapshot_and_filtered_counts(client) -> None:
     assert priority.status_code == 200
     assert "Synthetic one" in priority.text and "Synthetic two" in priority.text
     assert "Synthetic three" not in priority.text
-    assert "Ambos positivos:" in priority.text
+    assert "Ambos indicadores positivos" in priority.text
+    assert 'data-metric-card="both-positive" data-metric-value="2"' in priority.text
 
     indicators = client.get(
         f"/cases/{case_id}/vulnerabilities",
@@ -485,7 +489,7 @@ def test_fixed_with_both_indicators_is_shown_as_antecedent(client) -> None:
     assert "Antecedente prioritario; no es remediación pendiente." in fixed.text
 
 
-def test_manual_review_aggregate_is_explained_and_not_summed(client) -> None:
+def test_clarify_panel_explains_categories_and_scope(client) -> None:
     case_id = _create_case(client)
     _upload(
         client,
@@ -501,12 +505,157 @@ def test_manual_review_aggregate_is_explained_and_not_summed(client) -> None:
 
     page = client.get(f"/cases/{case_id}/vulnerabilities")
     assert page.status_code == 200
-    assert "3 registros requieren revisión de estado o indicadores" in page.text
+    assert "Registros con información por aclarar" in page.text
     assert (
-        "Incluye estado desconocido, explotabilidad indeterminada o malware indeterminado"
-        in page.text
-    )
+        "Incluye registros con estado desconocido o con información de explotabilidad o malware "
+        "indeterminada. No significa que las vulnerabilidades estén sin verificar ni que exista "
+        "malware confirmado."
+    ) in page.text
+    assert "pueden coincidir" in page.text
+    assert "no deben sumarse" in page.text
     assert "Cada registro se cuenta una vez" in page.text
+    assert 'data-metric-card="clarify-unknown-status" data-metric-value="1"' in page.text
+    assert 'data-metric-card="clarify-exploitability-indeterminate" data-metric-value="2"' in (
+        page.text
+    )
+    assert 'data-metric-card="clarify-malware-indeterminate" data-metric-value="2"' in page.text
+    assert 'data-metric-card="clarify-total" data-metric-value="3"' in page.text
     assert "Estados" in page.text
     assert "UnknownState" in page.text
     assert "Explotabilidad" in page.text and "Malware" in page.text
+
+
+def test_clarify_total_counts_a_record_with_three_reasons_once(client, tmp_path: Path) -> None:
+    case_id = _create_case(client)
+    row = make_row(
+        QID="930010",
+        IP="10.0.9.10",
+        FQDN="double.example",
+        DNS="double.example",
+        Title="Double counted",
+        **{"Vuln Status": "UnknownState"},
+    )
+    content = write_csv(tmp_path / "double.csv", [row])
+    preview = _upload(client, case_id, "double.csv", content)
+    assert preview.status_code == 200
+    import_id = _records(client, case_id)[0].id
+    client.post(
+        f"/cases/{case_id}/vulnerabilities/imports/{import_id}/confirm",
+        headers=HTMX,
+    )
+
+    page = client.get(f"/cases/{case_id}/vulnerabilities", params={"import_id": import_id})
+    assert page.status_code == 200
+    assert 'data-metric-card="clarify-unknown-status" data-metric-value="1"' in page.text
+    assert 'data-metric-card="clarify-exploitability-indeterminate" data-metric-value="1"' in (
+        page.text
+    )
+    assert 'data-metric-card="clarify-malware-indeterminate" data-metric-value="1"' in page.text
+    assert 'data-metric-card="clarify-total" data-metric-value="1"' in page.text
+    assert 'data-metric-card="clarify-total" data-metric-value="3"' not in page.text
+
+
+def test_manual_review_filter_keeps_indicator_filters_independent(client) -> None:
+    case_id = _create_case(client)
+    _upload(
+        client,
+        case_id,
+        "valid.csv",
+        (FIXTURES / "qualys_synthetic_valid.csv").read_bytes(),
+    )
+    import_id = _records(client, case_id)[0].id
+    client.post(
+        f"/cases/{case_id}/vulnerabilities/imports/{import_id}/confirm",
+        headers=HTMX,
+    )
+
+    manual = client.get(
+        f"/cases/{case_id}/vulnerabilities",
+        params={"import_id": import_id, "status_group": "manual_review"},
+    )
+    assert manual.status_code == 200
+    assert 'data-metric-card="clarify-unknown-status" data-metric-value="1"' in manual.text
+    assert 'data-metric-card="clarify-total" data-metric-value="1"' in manual.text
+
+    indeterminate = client.get(
+        f"/cases/{case_id}/vulnerabilities",
+        params={"import_id": import_id, "status_group": "all", "exploitability": "indeterminate"},
+    )
+    assert indeterminate.status_code == 200
+    assert "Synthetic four" in indeterminate.text and "Synthetic five" in indeterminate.text
+    assert 'data-metric-card="clarify-unknown-status" data-metric-value="1"' in indeterminate.text
+    assert 'data-metric-card="clarify-exploitability-indeterminate" data-metric-value="2"' in (
+        indeterminate.text
+    )
+    assert 'data-metric-card="clarify-total" data-metric-value="2"' in indeterminate.text
+
+
+def test_cards_state_their_scope(client) -> None:
+    case_id = _create_case(client)
+    _upload(
+        client,
+        case_id,
+        "valid.csv",
+        (FIXTURES / "qualys_synthetic_valid.csv").read_bytes(),
+    )
+    import_id = _records(client, case_id)[0].id
+    client.post(
+        f"/cases/{case_id}/vulnerabilities/imports/{import_id}/confirm",
+        headers=HTMX,
+    )
+
+    complete = client.get(f"/cases/{case_id}/vulnerabilities", params={"import_id": import_id})
+    assert complete.status_code == 200
+    assert ">Instantánea completa</p>" in complete.text
+    assert ">Filtros activos</p>" not in complete.text
+    assert 'data-metric-card="total" data-metric-value="5"' in complete.text
+
+    filtered = client.get(
+        f"/cases/{case_id}/vulnerabilities",
+        params={"import_id": import_id, "status_group": "fixed"},
+    )
+    assert filtered.status_code == 200
+    assert ">Filtros activos</p>" in filtered.text
+    assert ">Instantánea completa</p>" not in filtered.text
+    assert "Instantánea completa, sin filtros aplicados" in filtered.text
+    assert 'data-metric-card="total" data-metric-value="1"' in filtered.text
+
+
+def test_indicator_cards_always_show_three_states(client) -> None:
+    case_id = _create_case(client)
+    _upload(
+        client,
+        case_id,
+        "valid.csv",
+        (FIXTURES / "qualys_synthetic_valid.csv").read_bytes(),
+    )
+    import_id = _records(client, case_id)[0].id
+    client.post(
+        f"/cases/{case_id}/vulnerabilities/imports/{import_id}/confirm",
+        headers=HTMX,
+    )
+
+    page = client.get(f"/cases/{case_id}/vulnerabilities", params={"import_id": import_id})
+    assert page.status_code == 200
+    assert "Positivo" in page.text
+    assert "Negativo/no informado" in page.text
+    assert "Indeterminado" in page.text
+    assert 'data-metric-key="positive" data-metric-count="3"' in page.text
+    assert 'data-metric-key="positive" data-metric-count="2"' in page.text
+    assert 'data-metric-key="indeterminate" data-metric-count="2"' in page.text
+    assert 'data-metric-key="negative_no_info" data-metric-count="0"' in page.text
+    assert 'data-metric-key="negative_no_info" data-metric-count="1"' in page.text
+
+
+def test_metric_card_is_shared_with_the_executive_report() -> None:
+    templates = Path(__file__).resolve().parents[2] / "src" / "secguard_advisor" / "web"
+    component = (templates / "templates" / "components" / "metric_card.html").read_text(
+        encoding="utf-8"
+    )
+    assert "{% macro metric_card(" in component
+    report_cards = (templates / "templates" / "reports" / "_cards.html").read_text(encoding="utf-8")
+    assert '{% from "components/metric_card.html" import metric_card %}' in report_cards
+    vulnerability_cards = (templates / "templates" / "vulnerabilities" / "_summary.html").read_text(
+        encoding="utf-8"
+    )
+    assert '{% from "components/metric_card.html" import metric_card %}' in vulnerability_cards

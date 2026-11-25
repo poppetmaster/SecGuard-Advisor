@@ -84,12 +84,10 @@ def resolve_snapshot(
     )
 
 
-def _filters(
-    case_id: str, snapshot: QualysImport, arguments: Any, status_group: str | None
-) -> list:
+def _filters(case_id: str, import_id: str, arguments: Any, status_group: str | None) -> list:
     filters = [
         QualysVulnerability.case_id == case_id,
-        QualysVulnerability.import_id == snapshot.id,
+        QualysVulnerability.import_id == import_id,
     ]
     if status_group is not None:
         filters.append(QualysVulnerability.status_group == status_group)
@@ -163,7 +161,9 @@ def _groups(session: Session, arguments: Any, filters: list) -> list[dict]:
     return [{"key": str(level), "count": count, "label": label} for level, label, count in rows]
 
 
-def _items(session: Session, arguments: Any, filters: list, snapshot: QualysImport) -> list[dict]:
+def _items(
+    session: Session, arguments: Any, filters: list, snapshot: QualysImport, offset: int = 0
+) -> list[dict]:
     rows = list(
         session.scalars(
             select(QualysVulnerability)
@@ -173,6 +173,7 @@ def _items(session: Session, arguments: Any, filters: list, snapshot: QualysImpo
                 QualysVulnerability.asset_label,
                 QualysVulnerability.row_number,
             )
+            .offset(offset)
             .limit(arguments.limit)
         )
     )
@@ -219,8 +220,13 @@ def imported_result(
     *,
     status_group: str | None,
     snapshot_id: str | None = None,
+    offset: int = 0,
 ) -> dict:
-    """Devuelve el bloque de una instantánea confirmada o un resultado vacío."""
+    """Devuelve el bloque de una instantánea confirmada o un resultado vacío.
+
+    ``offset`` desplaza el detalle paginado; los conteos siguen cubriendo todo el conjunto
+    filtrado. Su valor por defecto mantiene intactos los llamadores que no paginan.
+    """
     snapshot = resolve_snapshot(
         session,
         case_id,
@@ -243,7 +249,7 @@ def imported_result(
             "truncated": False,
             "empty_reason": "no_confirmed_import",
         }
-    filters = _filters(case_id, snapshot, arguments, status_group)
+    filters = _filters(case_id, snapshot.id, arguments, status_group)
     total = (
         session.scalar(select(func.count()).select_from(QualysVulnerability).where(*filters)) or 0
     )
@@ -322,7 +328,38 @@ def imported_result(
         "truncated": False,
     }
     if getattr(arguments, "detail", False):
-        items = _items(session, arguments, filters, snapshot)
+        items = _items(session, arguments, filters, snapshot, offset=offset)
         result["items"] = items
-        result["truncated"] = total > len(items)
+        result["truncated"] = total > offset + len(items)
     return result
+
+
+def clarify_counts(
+    session: Session,
+    case_id: str,
+    import_id: str,
+    *,
+    arguments: Any | None = None,
+    status_group: str | None = None,
+) -> dict[str, int]:
+    """Cuenta por motivo los registros con información por aclarar.
+
+    Sin ``arguments`` cuenta la importación completa; con ``arguments`` respeta los mismos
+    filtros del detalle. El total de la unión no se calcula aquí: se toma de
+    ``manual_review_rows`` para no duplicar la definición.
+    """
+    filters = [QualysVulnerability.case_id == case_id, QualysVulnerability.import_id == import_id]
+    if arguments is not None:
+        filters = _filters(case_id, import_id, arguments, status_group)
+    conditions = {
+        "unknown_status": QualysVulnerability.status_group == "manual_review",
+        "exploitability_indeterminate": QualysVulnerability.exploitability_eval == "indeterminate",
+        "malware_indeterminate": QualysVulnerability.malware_eval == "indeterminate",
+    }
+    return {
+        key: session.scalar(
+            select(func.count()).select_from(QualysVulnerability).where(*filters, condition)
+        )
+        or 0
+        for key, condition in conditions.items()
+    }

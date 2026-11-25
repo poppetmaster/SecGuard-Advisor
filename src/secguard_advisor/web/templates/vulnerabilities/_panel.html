@@ -143,9 +143,9 @@
     {% endif %}
   </form>
 
-  {{ summary_block(summary, severity_labels, manifest_labels) }}
+  {{ summary_block(summary, severity_labels, manifest_labels, scope_label) }}
   {% if rows %}
-  {{ rows_table(rows, rows_truncated) }}
+  {{ rows_table(rows, pagination=pagination) }}
   {% else %}
   <p class="mt-4 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
     Sin registros para estos filtros. La ausencia de registros no demuestra ausencia de vulnerabilidades ni riesgo bajo.

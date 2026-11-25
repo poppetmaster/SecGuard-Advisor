@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, File, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -21,6 +22,7 @@ from secguard_advisor.notifications.channels.telegram import build_transport
 from secguard_advisor.notifications.executor import run_pending_evaluations
 from secguard_advisor.tools.findings import FindingsArguments
 from secguard_advisor.vulnerabilities.queries import (
+    clarify_counts,
     get_confirmed,
     imported_result,
     list_confirmed,
@@ -76,7 +78,9 @@ INDICATOR_LABELS = {
     "indeterminate": "Indeterminado",
 }
 MAX_PREVIEW_ROWS = 50
+PER_PAGE = 50
 MAX_ISSUES = 30
+INDICATOR_STATES = ("positive", "negative_no_info", "indeterminate")
 
 
 class UploadRejected(ValueError):
@@ -154,8 +158,85 @@ def _parse_filters(request: Request) -> tuple[dict[str, str], list[str], dict[st
     return state, errors, hidden
 
 
-def _filtered_summary(record: QualysImport, result: dict) -> dict:
+def _parse_page(request: Request) -> int:
+    """La página de la tabla no es un filtro de hallazgos y se valida aparte."""
+    raw = request.query_params.get("page", "").strip()
+    if not raw.isdigit():
+        return 1
+    return max(1, int(raw))
+
+
+def _last_page(total: int) -> int:
+    return max(1, (total + PER_PAGE - 1) // PER_PAGE)
+
+
+def _pagination(
+    case_id: str,
+    page: int,
+    total: int,
+    shown: int,
+    params: dict[str, str],
+) -> dict:
+    base = f"/cases/{case_id}/vulnerabilities"
+
+    def link(target: int) -> str:
+        return f"{base}?{urlencode({**params, 'page': target})}"
+
+    offset = (page - 1) * PER_PAGE
+    last_page = _last_page(total)
+    return {
+        "page": page,
+        "last_page": last_page,
+        "per_page": PER_PAGE,
+        "total": total,
+        "first_row": offset + 1 if shown else 0,
+        "last_row": offset + shown,
+        "previous_url": link(page - 1) if page > 1 else None,
+        "next_url": link(page + 1) if page < last_page else None,
+    }
+
+
+def _indicator_rows(counts: dict) -> list[dict]:
+    """Tres estados siempre visibles; un vacío no se convierte en negativo."""
+    rows = [
+        {"key": state, "label": INDICATOR_LABELS[state], "amount": counts.get(state, 0)}
+        for state in INDICATOR_STATES
+    ]
+    for key, count in counts.items():
+        if key not in INDICATOR_STATES:
+            rows.append({"key": key or "sin_dato", "label": key or "Sin dato", "amount": count})
+    return rows
+
+
+def _count_rows(
+    status_counts: dict,
+    severity_counts: dict,
+    exploitability_counts: dict,
+    malware_counts: dict,
+) -> dict:
+    return {
+        "status_rows": [
+            {"key": key, "label": key or "Sin estado", "amount": count}
+            for key, count in status_counts.items()
+        ],
+        "severity_rows": [
+            {
+                "key": str(key),
+                "label": SEVERITY_LABELS.get(str(key), str(key)),
+                "amount": count,
+            }
+            for key, count in severity_counts.items()
+        ],
+        "exploitability_rows": _indicator_rows(exploitability_counts),
+        "malware_rows": _indicator_rows(malware_counts),
+    }
+
+
+def _filtered_summary(record: QualysImport, result: dict, clarify: dict) -> dict:
     status_counts = result.get("status_counts", {})
+    severity_counts = result.get("severity_counts", {})
+    exploitability_counts = result.get("exploitability_counts", {})
+    malware_counts = result.get("malware_counts", {})
     return {
         "row_count": result.get("total", 0),
         "valid_rows": result.get("total", 0),
@@ -163,33 +244,40 @@ def _filtered_summary(record: QualysImport, result: dict) -> dict:
         "warning_rows": 0,
         "manual_review_rows": result.get("manual_review_rows", 0),
         "status_counts": status_counts,
-        "severity_counts": result.get("severity_counts", {}),
-        "exploitability_counts": result.get("exploitability_counts", {}),
-        "malware_counts": result.get("malware_counts", {}),
+        "severity_counts": severity_counts,
+        "exploitability_counts": exploitability_counts,
+        "malware_counts": malware_counts,
         "priority_counts": result.get("priority_counts", {"both_positive": 0}),
         "possible_repeat_groups": record.possible_repeat_groups,
         "possible_repeat_rows": record.possible_repeat_rows,
         "manifest_status": record.manifest_status,
+        "clarify": clarify,
+        **_count_rows(status_counts, severity_counts, exploitability_counts, malware_counts),
     }
 
 
 def _summary(record: QualysImport | None) -> dict | None:
     if record is None:
         return None
+    status_counts = json.loads(record.status_counts_json)
+    severity_counts = json.loads(record.severity_counts_json)
+    exploitability_counts = json.loads(record.exploitability_counts_json)
+    malware_counts = json.loads(record.malware_counts_json)
     return {
         "row_count": record.row_count,
         "valid_rows": record.valid_rows,
         "invalid_rows": record.invalid_rows,
         "warning_rows": record.warning_rows,
         "manual_review_rows": record.manual_review_rows,
-        "status_counts": json.loads(record.status_counts_json),
-        "severity_counts": json.loads(record.severity_counts_json),
-        "exploitability_counts": json.loads(record.exploitability_counts_json),
-        "malware_counts": json.loads(record.malware_counts_json),
+        "status_counts": status_counts,
+        "severity_counts": severity_counts,
+        "exploitability_counts": exploitability_counts,
+        "malware_counts": malware_counts,
         "priority_counts": json.loads(record.priority_counts_json),
         "possible_repeat_groups": record.possible_repeat_groups,
         "possible_repeat_rows": record.possible_repeat_rows,
         "manifest_status": record.manifest_status,
+        **_count_rows(status_counts, severity_counts, exploitability_counts, malware_counts),
     }
 
 
@@ -316,6 +404,7 @@ def _section_context(
     errors: dict[str, str] | None = None,
 ) -> dict:
     filter_state, filter_errors, filter_hidden = _parse_filters(request)
+    current_page = _parse_page(request)
     with request.app.state.session_factory() as session:
         snapshots = list_confirmed(session, case_id)
         if import_id is not None:
@@ -326,8 +415,11 @@ def _section_context(
             selected = snapshots[0] if snapshots else None
         rows: list[dict] = []
         summary = _summary(selected)
-        rows_truncated = False
+        pagination = None
         if selected is not None:
+            status_group = (
+                None if filter_state["status_group"] == "all" else filter_state["status_group"]
+            )
             args = FindingsArguments(
                 origin="imported",
                 snapshot_id=selected.id,
@@ -342,20 +434,46 @@ def _section_context(
                 qid=filter_state["qid"] or None,
                 cve=filter_state["cve"] or None,
                 detail=True,
-                limit=MAX_PREVIEW_ROWS,
+                limit=PER_PAGE,
             )
             result = imported_result(
                 session,
                 case_id,
                 args,
-                status_group=None
-                if filter_state["status_group"] == "all"
-                else filter_state["status_group"],
+                status_group=status_group,
                 snapshot_id=selected.id,
+                offset=(current_page - 1) * PER_PAGE,
             )
+            total = result.get("total", 0)
+            if current_page > _last_page(total):
+                current_page = _last_page(total)
+                result = imported_result(
+                    session,
+                    case_id,
+                    args,
+                    status_group=status_group,
+                    snapshot_id=selected.id,
+                    offset=(current_page - 1) * PER_PAGE,
+                )
             rows = result.get("items", [])
-            rows_truncated = bool(result.get("truncated"))
-            summary = _filtered_summary(selected, result)
+            summary = _filtered_summary(
+                selected,
+                result,
+                clarify_counts(
+                    session,
+                    case_id,
+                    selected.id,
+                    arguments=args,
+                    status_group=status_group,
+                ),
+            )
+            pagination = _pagination(
+                case_id,
+                current_page,
+                total,
+                len(rows),
+                {"import_id": selected.id, **filter_hidden},
+            )
     latest_id = snapshots[0].id if snapshots else None
     active_filters = []
     if selected is not None:
@@ -366,7 +484,8 @@ def _section_context(
         "record": selected,
         "summary": summary,
         "rows": rows,
-        "rows_truncated": rows_truncated,
+        "pagination": pagination,
+        "scope_label": "Filtros activos" if active_filters else "Instantánea completa",
         "snapshots": snapshots,
         "selected_id": selected.id if selected is not None else None,
         "latest_id": latest_id,
@@ -385,6 +504,7 @@ def _section_context(
         "status_labels": STATUS_LABELS,
         "severity_labels": SEVERITY_LABELS,
         "manifest_labels": MANIFEST_LABELS,
+        "wide": True,
         **page(
             title="Vulnerabilidades",
             section="vulnerabilities",
@@ -462,11 +582,12 @@ def _render_preview(
     with request.app.state.session_factory() as session:
         rows = _rows(session, record.id)
         issues, issue_counts = _issues(session, record.id)
+        clarify = clarify_counts(session, case_id, record.id)
     context = {
         "case_id": case_id,
         "case_title": case_title,
         "record": record,
-        "summary": _summary(record),
+        "summary": {**_summary(record), "clarify": clarify},
         "rows": rows,
         "rows_truncated": bool(record.row_count > len(rows)),
         "issues": issues,

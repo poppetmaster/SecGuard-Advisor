@@ -1,66 +1,29 @@
-{% macro summary_block(summary, severity_labels, manifest_labels) %}
-{% set indicator_labels = {"positive": "Positivo", "negative_no_info": "Negativo/no informado", "indeterminate": "Indeterminado"} %}
+{% from "components/metric_card.html" import metric_card %}
+{% macro summary_block(summary, severity_labels, manifest_labels, scope_label="Instantánea completa") %}
+{% set clarify = summary.clarify or {"unknown_status": 0, "exploitability_indeterminate": 0, "malware_indeterminate": 0} %}
+{% set repeat_rows = [
+  {"key": "repeat-groups", "label": "Grupos con posibles repeticiones", "amount": summary.possible_repeat_groups},
+  {"key": "repeat-rows", "label": "Filas adicionales repetidas", "amount": summary.possible_repeat_rows},
+] %}
 <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-  <div class="rounded-lg border border-slate-200 bg-white p-3">
-    <p class="text-xs uppercase tracking-wide text-slate-500">Registros</p>
-    <p class="mt-1 text-sm text-slate-900">
-      <span class="font-mono">{{ summary.row_count }}</span> detectados ·
-      <span class="font-mono">{{ summary.valid_rows }}</span> válidos ·
-      <span class="font-mono">{{ summary.invalid_rows }}</span> inválidos
-    </p>
-    {% if summary.warning_rows or summary.manual_review_rows %}
-    <p class="mt-1 text-xs text-amber-800">
-      {{ summary.warning_rows }} advertencias ·
-      {{ summary.manual_review_rows }} registros requieren revisión de estado o indicadores
-    </p>
-    <p class="mt-1 text-xs text-slate-600">
-      Incluye estado desconocido, explotabilidad indeterminada o malware indeterminado.
-      Cada registro se cuenta una vez; no se suman las categorías solapadas.
-    </p>
-    {% endif %}
-  </div>
-  <div class="rounded-lg border border-slate-200 bg-white p-3">
-    <p class="text-xs uppercase tracking-wide text-slate-500">Estados</p>
-    <ul class="mt-1 space-y-0.5 text-sm text-slate-700">
-      {% for key, count in summary.status_counts.items() %}
-      <li><span class="font-medium">{{ key or "Sin estado" }}</span>: <span class="font-mono">{{ count }}</span></li>
-      {% endfor %}
-    </ul>
-  </div>
-  <div class="rounded-lg border border-slate-200 bg-white p-3">
-    <p class="text-xs uppercase tracking-wide text-slate-500">Severidad</p>
-    <ul class="mt-1 space-y-0.5 text-sm text-slate-700">
-      {% for key, count in summary.severity_counts.items() %}
-      <li><span class="font-medium">{{ severity_labels.get(key, key) }}</span>: <span class="font-mono">{{ count }}</span></li>
-      {% endfor %}
-    </ul>
-  </div>
-  <div class="rounded-lg border border-slate-200 bg-white p-3">
-    <p class="text-xs uppercase tracking-wide text-slate-500">Explotabilidad</p>
-    <ul class="mt-1 space-y-0.5 text-sm text-slate-700">
-      {% for key, count in summary.exploitability_counts.items() %}
-      <li><span class="font-medium">{{ indicator_labels.get(key, key) }}</span>: <span class="font-mono">{{ count }}</span></li>
-      {% endfor %}
-    </ul>
-  </div>
-  <div class="rounded-lg border border-slate-200 bg-white p-3">
-    <p class="text-xs uppercase tracking-wide text-slate-500">Malware</p>
-    <ul class="mt-1 space-y-0.5 text-sm text-slate-700">
-      {% for key, count in summary.malware_counts.items() %}
-      <li><span class="font-medium">{{ indicator_labels.get(key, key) }}</span>: <span class="font-mono">{{ count }}</span></li>
-      {% endfor %}
-    </ul>
-  </div>
-  <div class="rounded-lg border border-slate-200 bg-white p-3">
-    <p class="text-xs uppercase tracking-wide text-slate-500">Prioridad y repeticiones</p>
-    <p class="mt-1 text-sm text-slate-700">
-      Ambos positivos: <span class="font-mono">{{ summary.priority_counts.get("both_positive", 0) }}</span>
-    </p>
-    <p class="text-sm text-slate-700">
-      Posibles repeticiones: <span class="font-mono">{{ summary.possible_repeat_groups }}</span> grupos,
-      <span class="font-mono">{{ summary.possible_repeat_rows }}</span> filas adicionales
-    </p>
-    <p class="mt-1 text-xs text-slate-600">{{ manifest_labels.get(summary.manifest_status, summary.manifest_status) }}</p>
-  </div>
+  {{ metric_card(summary.row_count, "Total de registros", scope_label, summary.valid_rows ~ " válidos · " ~ summary.invalid_rows ~ " inválidos", "blue", key="total") }}
+  {{ metric_card(None, "Estados", scope_label, tone="slate", rows=summary.status_rows, key="status") }}
+  {{ metric_card(None, "Severidad", scope_label, tone="slate", rows=summary.severity_rows, key="severity") }}
+  {{ metric_card(None, "Explotabilidad", scope_label, tone="orange", rows=summary.exploitability_rows, key="exploitability") }}
+  {{ metric_card(None, "Malware", scope_label, tone="orange", rows=summary.malware_rows, key="malware") }}
+  {{ metric_card(summary.priority_counts.get("both_positive", 0), "Ambos indicadores positivos", scope_label, "Intersección de ambos indicadores positivos; no se suman las categorías", "purple", key="both-positive") }}
+  {{ metric_card(None, "Repeticiones y manifiesto", "Instantánea completa, sin filtros aplicados", tone="slate", rows=repeat_rows, key="repeats", detail=manifest_labels.get(summary.manifest_status, summary.manifest_status)) }}
 </div>
+
+<section class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4" aria-labelledby="clarify-title">
+  <h2 id="clarify-title" class="text-lg font-semibold text-amber-900">Registros con información por aclarar</h2>
+  <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    {{ metric_card(clarify.unknown_status, "Estado desconocido", scope_label, tone="amber", key="clarify-unknown-status") }}
+    {{ metric_card(clarify.exploitability_indeterminate, "Explotabilidad indeterminada", scope_label, tone="amber", key="clarify-exploitability-indeterminate") }}
+    {{ metric_card(clarify.malware_indeterminate, "Malware indeterminado", scope_label, tone="amber", key="clarify-malware-indeterminate") }}
+    {{ metric_card(summary.manual_review_rows, "Total de registros afectados", scope_label, "Cada registro se cuenta una vez", "amber", key="clarify-total") }}
+  </div>
+  <p class="mt-3 text-sm text-amber-900">Incluye registros con estado desconocido o con información de explotabilidad o malware indeterminada. No significa que las vulnerabilidades estén sin verificar ni que exista malware confirmado.</p>
+  <p class="mt-1 text-xs text-amber-900">Las categorías pueden coincidir entre sí; no deben sumarse.</p>
+</section>
 {% endmacro %}
