@@ -99,7 +99,8 @@ def test_contact_activation_and_case_link_in_browser(report_context) -> None:
     assert server.started
     base = f"http://127.0.0.1:{port}"
     status_form = f'form[action="/settings/contacts/{verified_id}/status"]'
-    link_form = f'form[action="/cases/{report_context.case_id}/contacts/{verified_id}"]'
+    link_form = f'form[action^="/cases/{report_context.case_id}/contacts/{verified_id}"]'
+    destinations = f"{base}/cases/{report_context.case_id}/destinations"
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="chrome", headless=True)
@@ -121,9 +122,10 @@ def test_contact_activation_and_case_link_in_browser(report_context) -> None:
                 is True
             )
 
-            link_checkbox = page.locator(f"{link_form} input[name='authorized']")
-            assert link_checkbox.is_checked() is False
+            page.goto(destinations, wait_until="networkidle")
+            assert page.locator(f"{link_form} input[name='authorized']").is_checked() is False
 
+            page.goto(f"{base}/settings/contacts", wait_until="networkidle")
             page.locator(f"{status_form} input[name='active']").check()
             _submit(page, status_form)
             assert "Estado actualizado." in page.text_content("body")
@@ -133,24 +135,33 @@ def test_contact_activation_and_case_link_in_browser(report_context) -> None:
             assert after.status == "verified"
             assert after.verified_at is not None
 
+            page.goto(destinations, wait_until="networkidle")
             page.locator(f"{link_form} input[name='authorized']").check()
             _submit(page, link_form)
-            assert "Vinculación actualizada." in page.text_content("body")
+            assert "/destinations" in page.url
             link = _link(report_context, verified_id, report_context.case_id)
             assert link is not None and link.authorized is True
 
-            page.goto(f"{base}/settings/contacts", wait_until="networkidle")
+            page.reload(wait_until="networkidle")
             assert page.locator(f"{link_form} input[name='authorized']").is_checked() is True
+            page.goto(f"{base}/settings/contacts", wait_until="networkidle")
             assert page.locator(f"{status_form} select[name='status']").input_value() == "verified"
+            assert (
+                page.locator(f'form[action^="/cases/"][action$="/contacts/{verified_id}"]').count()
+                == 0
+            )
             page.screenshot(path=str(EVIDENCE / "contactos-activados.png"), full_page=True)
 
+            page.goto(destinations, wait_until="networkidle")
             page.locator(f"{link_form} input[name='authorized']").uncheck()
             _submit(page, link_form)
             link = _link(report_context, verified_id, report_context.case_id)
             assert link is not None and link.authorized is False
 
-            page.goto(f"{base}/settings/contacts", wait_until="networkidle")
+            page.reload(wait_until="networkidle")
             assert page.locator(f"{link_form} input[name='authorized']").is_checked() is False
+
+            page.goto(f"{base}/settings/contacts", wait_until="networkidle")
 
             page.locator(f"{status_form} input[name='active']").uncheck()
             _submit(page, status_form)

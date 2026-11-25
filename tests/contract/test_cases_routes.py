@@ -88,7 +88,7 @@ def test_create_redirects_and_detail(client) -> None:
     assert "Información y datos involucrados" in detail.text
     assert "api-gateway" in detail.text
     assert "portal" in detail.text
-    assert "Escenario educativo sintético" in detail.text
+    assert "Datos de demostración" in detail.text
     assert "Aplicación de IA analizada" not in detail.text
 
     listing = client.get("/cases")

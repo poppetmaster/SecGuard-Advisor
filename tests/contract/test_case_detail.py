@@ -38,7 +38,7 @@ def test_unknown_fields_and_synthetic_mark_are_visible(client) -> None:
     detail = client.get(location)
 
     assert detail.status_code == 200
-    assert "Escenario educativo sintético" in detail.text
+    assert "Datos de demostración" in detail.text
     assert "No corresponde a una empresa real" in detail.text
     assert detail.text.count("Desconocido") >= 4
     assert "Sin activos registrados" in detail.text

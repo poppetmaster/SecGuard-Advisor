@@ -125,13 +125,22 @@ se exporta a PDF con `markdown-it-py` (dependencia de desarrollo) y Chrome local
 el PDF revisado y el de la guía usada. Evidencia: `docs/evidencia/007-aceptacion-integrada-demo/`.
 
 La interfaz es multipágina con renderizado del servidor: cabecera, barra lateral persistente en
-escritorio, menú desplegable en móvil y una sección visible por ruta. Las secciones son `/cases`,
-`/cases/new`, `/cases/{id}` (resumen), `/cases/{id}/documents`, `/cases/{id}/vulnerabilities`, `/cases/{id}/reports` y
-`/cases/{id}/chat`; la evidencia de ejecución vive en `/cases/{id}/runs/{run_id}`. El grupo
-**Administración** incluye `/settings/ai`, `/settings/ai/usage` y `/settings/contacts`. Las
-notificaciones por caso viven en `/cases/{id}/notifications`, la preparación en
-`/cases/{id}/reports/{report_id}/versions/{n}/notifications` y las reglas automáticas en
-`/cases/{id}/notification-rules`. HTMX se conserva solo dentro de cada
+escritorio, menú desplegable en móvil y una sección visible por ruta. El menú es un árbol de
+acordeones accesibles (`<button>` con `aria-expanded` y `aria-controls`): **Casos** (listado y nuevo),
+**Caso actual** (solo en contexto) con resumen, documentos, consulta documental, el subgrupo
+**Vulnerabilidades** (registros y carga, informe ejecutivo, informes y notificaciones, reglas
+automáticas) y destinatarios, y **Administración** al final con configuración de IA, uso y
+comparativos, y contactos. Un único enlace lleva `aria-current="page"` y los antecesores de la opción
+activa se abren al entrar por URL directa.
+
+Las secciones son `/cases`, `/cases/new`, `/cases/{id}` (resumen), `/cases/{id}/documents`,
+`/cases/{id}/vulnerabilities`, `/cases/{id}/reports`, `/cases/{id}/chat`,
+`/cases/{id}/destinations` y `/cases/{id}/notification-rules`; la evidencia de ejecución vive en
+`/cases/{id}/runs/{run_id}`. El grupo **Administración** incluye `/settings/ai`,
+`/settings/ai/usage` y `/settings/contacts`; las vinculaciones de un contacto se consultan bajo
+demanda en `/settings/contacts/{contact_id}/links`. Las notificaciones por caso viven en
+`/cases/{id}/notifications`, la preparación en
+`/cases/{id}/reports/{report_id}/versions/{n}/notifications`. HTMX se conserva solo dentro de cada
 sección.
 
 La verdad normativa vive en [`CONSTITUTION.md`](./CONSTITUTION.md), que es un enlace simbólico a

@@ -276,9 +276,10 @@ make guide-pdf       # exporta la guía de estudio y demo a PDF
 
 ### Navegación
 
-La interfaz usa una cabecera fija con la marca y la leyenda «Escenario educativo», una barra lateral
-persistente en escritorio y un menú lateral desplegable en móvil. Cada sección es una página GET
-propia, accesible por URL y con su ruta de navegación visible:
+La interfaz usa una cabecera fija con la marca, una barra lateral persistente en escritorio y un menú
+lateral desplegable en móvil. El menú es un árbol de acordeones accesibles con tres grupos —**Casos**,
+**Caso actual** y **Administración**, en ese orden— y un único enlace activo por página. Cada sección
+es una página GET propia, accesible por URL y con su ruta de navegación visible:
 
 | Ruta | Sección |
 |---|---|
@@ -292,15 +293,18 @@ propia, accesible por URL y con su ruta de navegación visible:
 | `/cases/{case_id}/vulnerabilities` | Vulnerabilidades: formulario, preview, confirmación y snapshot |
 | `/cases/{case_id}/reports` | Informe ejecutivo: versiones, tarjetas, gráficas y descarga PDF |
 | `/cases/{case_id}/notification-rules` | Reglas automáticas: versiones, condiciones, destinatarios y evaluaciones |
+| `/cases/{case_id}/destinations` | Destinatarios del caso: buscar contactos, autorizar o retirar su vinculación y ver el motivo de no elegibilidad |
+| `/settings/contacts/{contact_id}/links` | Vinculaciones existentes de un contacto, con búsqueda y paginación |
 | `/cases/{case_id}/chat` | Consulta documental (preguntas, citas, revisión) |
 | `/cases/{case_id}/runs/{run_id}` | Evidencia de ejecución, desde cada respuesta |
 | `/cases/{case_id}/documents/{document_id}` | Documento con sus versiones y fragmentos |
 
 La cabecera usa el escudo local (`/static/icons/secguard-icon.svg`) junto al nombre y sirve favicon
-SVG e ICO desde `/static/icons/`. En pantallas menores a 360 px la insignia «Escenario educativo» se
-oculta para no desbordar.
+SVG e ICO desde `/static/icons/`. Los datos ficticios se identifican de forma contextual con «Datos de
+demostración» en el caso y en el PDF, no con una insignia global.
 
-El grupo «Caso abierto» de la barra lateral solo aparece dentro de un caso. Las citas abren el
+El grupo «Caso actual» de la barra lateral solo aparece dentro de un caso y no lista los demás
+casos. Las citas abren el
 fragmento correspondiente (del caso o del corpus público) y, cuando vienen de una respuesta, ofrecen
 «Volver a la consulta» con un destino construido por el servidor.
 
