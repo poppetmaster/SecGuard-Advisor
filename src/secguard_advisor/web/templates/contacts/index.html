@@ -46,7 +46,8 @@
           <button type="submit" class="mt-2 rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-medium text-white">Guardar consentimiento</button>
         </form>
         <form method="post" action="/settings/contacts/{{ contact.id }}/status" class="rounded-lg border border-slate-200 p-3">
-          <label class="text-sm">Estado<select class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5" name="status"><option value="verified" {% if contact.status == "verified" %}selected{% endif %} disabled>Verificado</option><option value="unverified">Sin verificar</option><option value="revoked">Revocado</option><option value="disabled">Desactivado</option></select></label>
+          <label class="text-sm">Estado<select class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5" name="status"><option value="unverified" {% if contact.status == "unverified" %}selected{% endif %}>Sin verificar</option><option value="verified" {% if contact.status == "verified" %}selected{% endif %}{% if not contact.can_select_verified %} disabled{% endif %}>Verificado</option><option value="revoked" {% if contact.status == "revoked" %}selected{% endif %}>Revocado</option><option value="disabled" {% if contact.status == "disabled" %}selected{% endif %}>Desactivado</option></select></label>
+          <p class="mt-1 text-xs text-slate-500">«Verificado» solo se habilita con un código confirmado; no se otorga desde este selector.</p>
           <label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" name="active" {% if contact.active %}checked{% endif %}> Activo</label>
           <button type="submit" class="mt-2 rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-medium text-white">Actualizar</button>
         </form>
@@ -58,7 +59,7 @@
           {% for item in cases %}
           <form method="post" action="/cases/{{ item.id }}/contacts/{{ contact.id }}" class="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2">
             <span class="text-sm">{{ item.title }}</span>
-            <label class="flex items-center gap-1 text-xs"><input type="checkbox" name="authorized" checked> Autorizado</label>
+            <label class="flex items-center gap-1 text-xs"><input type="checkbox" name="authorized" {% if item.id in contact.cases %}checked{% endif %}> Autorizado</label>
             <button type="submit" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs">Guardar</button>
           </form>
           {% endfor %}

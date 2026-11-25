@@ -85,6 +85,7 @@ def _contacts_view(
                 "masked_chat": mask_chat_id(contact.chat_id),
                 "status": contact.status,
                 "consent_status": contact.consent_status,
+                "can_select_verified": contact.verified_at is not None,
                 "active": contact.active,
                 "verified_at": contact.verified_at,
                 "verified_by": contact.verified_by,
@@ -189,12 +190,14 @@ def contacts_consent(
 def contacts_status(
     request: Request,
     contact_id: str,
-    status: str = Form("unverified"),
+    status: str | None = Form(None),
     active: str = Form(""),
 ):
     with request.app.state.session_factory() as session:
         try:
-            set_contact_status(session, contact_id, status)
+            # An omitted status keeps the persisted one; the form cannot erase or forge it.
+            if status:
+                set_contact_status(session, contact_id, status)
             set_active(session, contact_id, active == "on")
             session.commit()
         except NotificationError as exc:
@@ -208,7 +211,7 @@ def contacts_case_link(
     request: Request,
     case_id: str,
     contact_id: str,
-    authorized: str = Form("on"),
+    authorized: str = Form(""),
 ):
     with request.app.state.session_factory() as session:
         try:
