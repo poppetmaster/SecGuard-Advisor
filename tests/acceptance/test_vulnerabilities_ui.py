@@ -109,7 +109,7 @@ def test_vulnerabilities_acceptance_with_synthetic_fixtures(tmp_path: Path) -> N
             params={"import_id": first.id, "priority": "true"},
         )
         assert "Prioridad: Sí" in priority.text
-        assert "Prioritaria: explotabilidad y malware" in priority.text
+        assert "Explotabilidad positiva y malware positivo" in priority.text
         assert "Synthetic one" in priority.text and "Synthetic two" in priority.text
         assert "Synthetic three" not in priority.text
 

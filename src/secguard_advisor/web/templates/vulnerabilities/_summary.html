@@ -1,6 +1,6 @@
 {% from "components/metric_card.html" import metric_card %}
-{% macro summary_block(summary, severity_labels, manifest_labels, scope_label="Instantánea completa") %}
-{% set clarify = summary.clarify or {"unknown_status": 0, "exploitability_indeterminate": 0, "malware_indeterminate": 0} %}
+{% macro summary_block(summary, severity_labels, manifest_labels, scope_label="Instantánea completa", clarify_links=None, review_url=None) %}
+{% set clarify = summary.clarify or {"unknown_status": 0, "exploitability_indeterminate": 0, "malware_indeterminate": 0, "not_provided": 0, "unrecognized": 0} %}
 {% set repeat_rows = [
   {"key": "repeat-groups", "label": "Grupos con posibles repeticiones", "amount": summary.possible_repeat_groups},
   {"key": "repeat-rows", "label": "Filas adicionales repetidas", "amount": summary.possible_repeat_rows},
@@ -15,15 +15,36 @@
   {{ metric_card(None, "Repeticiones y manifiesto", "Instantánea completa, sin filtros aplicados", tone="slate", rows=repeat_rows, key="repeats", detail=manifest_labels.get(summary.manifest_status, summary.manifest_status)) }}
 </div>
 
-<section class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4" aria-labelledby="clarify-title">
-  <h2 id="clarify-title" class="text-lg font-semibold text-amber-900">Registros con información por aclarar</h2>
-  <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-    {{ metric_card(clarify.unknown_status, "Estado desconocido", scope_label, tone="amber", key="clarify-unknown-status") }}
-    {{ metric_card(clarify.exploitability_indeterminate, "Explotabilidad indeterminada", scope_label, tone="amber", key="clarify-exploitability-indeterminate") }}
-    {{ metric_card(clarify.malware_indeterminate, "Malware indeterminado", scope_label, tone="amber", key="clarify-malware-indeterminate") }}
-    {{ metric_card(summary.manual_review_rows, "Total de registros afectados", scope_label, "Cada registro se cuenta una vez", "amber", key="clarify-total") }}
+<section class="mt-4 rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="clarify-title">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+    <h2 id="clarify-title" class="text-base font-semibold text-slate-900">Información disponible del reporte</h2>
+    <span class="text-xs text-slate-500">Alcance: {{ scope_label|lower }}</span>
   </div>
-  <p class="mt-3 text-sm text-amber-900">Incluye registros con estado desconocido o con información de explotabilidad o malware indeterminada. No significa que las vulnerabilidades estén sin verificar ni que exista malware confirmado.</p>
-  <p class="mt-1 text-xs text-amber-900">Las categorías pueden coincidir entre sí; no deben sumarse.</p>
+  <p class="mt-2 text-sm text-slate-700">Un campo vacío no confirma ni descarta explotabilidad o malware. Puedes continuar con el análisis y generar el informe.</p>
+  <ul class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+    <li data-clarify="unknown_status">{{ clarify.unknown_status }} con estado desconocido</li>
+    <li data-clarify="not_provided">{{ clarify.not_provided }} con datos no proporcionados</li>
+    <li data-clarify="unrecognized">{{ clarify.unrecognized }} con valores no reconocidos</li>
+    <li class="font-semibold text-slate-900" data-clarify="total">{{ summary.manual_review_rows }} registros afectados en total</li>
+  </ul>
+  <p class="mt-2 text-xs text-slate-500">Las categorías pueden coincidir entre sí; el total cuenta cada registro una vez y no se obtiene sumándolas. No indica que las vulnerabilidades estén sin verificar ni que exista malware confirmado.</p>
+  <details class="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2" data-clarify-actions>
+    <summary class="cursor-pointer text-sm font-medium text-slate-800">¿Qué puedo hacer?</summary>
+    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+      <li>
+        {% if review_url %}<a class="text-blue-800 underline hover:text-blue-900" href="{{ review_url }}">Revisar los registros filtrados</a>{% else %}Revisar los registros filtrados{% endif %}
+        para confirmar si la información disponible alcanza para tu análisis.
+      </li>
+      <li>Si necesitas completar información, consulta el reporte de origen o evidencia adicional en Qualys. Esta aplicación no consulta Qualys ni modifica los campos del CSV.</li>
+    </ul>
+    {% if clarify_links %}
+    <p class="mt-3 text-xs font-medium text-slate-600">Consultar por categoría</p>
+    <ul class="mt-1 flex flex-wrap gap-2 text-xs">
+      <li><a class="inline-flex items-center rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-slate-700 hover:bg-slate-100" href="{{ clarify_links.unknown_status }}">Estado desconocido</a></li>
+      <li><a class="inline-flex items-center rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-slate-700 hover:bg-slate-100" href="{{ clarify_links.not_provided }}">Datos no proporcionados</a></li>
+      <li><a class="inline-flex items-center rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-slate-700 hover:bg-slate-100" href="{{ clarify_links.unrecognized }}">Valores no reconocidos</a></li>
+    </ul>
+    {% endif %}
+  </details>
 </section>
 {% endmacro %}

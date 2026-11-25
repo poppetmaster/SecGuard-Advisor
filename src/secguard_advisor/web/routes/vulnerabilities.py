@@ -66,6 +66,11 @@ NOTICES = {
 STATUS_OPTIONS = {"all", "pending_known", "fixed", "manual_review"}
 SEVERITY_LEVEL_OPTIONS = {str(level) for level in range(1, 6)}
 INDICATOR_OPTIONS = {"positive", "negative_no_info", "indeterminate"}
+REASON_OPTIONS = {"not_provided", "unrecognized"}
+REASON_LABELS = {
+    "not_provided": "Datos no proporcionados",
+    "unrecognized": "Valores no reconocidos",
+}
 STATUS_GROUP_LABELS = {
     "all": "Todos",
     "pending_known": "Pendientes conocidos",
@@ -126,6 +131,7 @@ def _parse_filters(request: Request) -> tuple[dict[str, str], list[str], dict[st
         "asset": raw.get("asset", "").strip(),
         "qid": raw.get("qid", "").strip(),
         "cve": raw.get("cve", "").strip(),
+        "reason": raw.get("reason", ""),
     }
     errors: list[str] = []
     if state["status_group"] not in STATUS_OPTIONS:
@@ -150,6 +156,9 @@ def _parse_filters(request: Request) -> tuple[dict[str, str], list[str], dict[st
     if state["cve"] and not state["cve"].startswith("CVE-"):
         errors.append("El CVE debe empezar por CVE-.")
         state["cve"] = ""
+    if state["reason"] and state["reason"] not in REASON_OPTIONS:
+        errors.append("El motivo de información no es válido.")
+        state["reason"] = ""
     hidden = {
         key: value
         for key, value in state.items()
@@ -193,6 +202,27 @@ def _pagination(
         "last_row": offset + shown,
         "previous_url": link(page - 1) if page > 1 else None,
         "next_url": link(page + 1) if page < last_page else None,
+    }
+
+
+def _filter_url(case_id: str, params: dict[str, str]) -> str:
+    base = f"/cases/{case_id}/vulnerabilities"
+    clean = {key: value for key, value in params.items() if value}
+    return f"{base}?{urlencode(clean)}" if clean else base
+
+
+def _clarify_links(case_id: str, import_id: str, state: dict[str, str]) -> dict[str, str]:
+    """Links a los filtros existentes por categoría, conservando instantánea y demás filtros."""
+    shared = {
+        key: value
+        for key, value in state.items()
+        if value and key not in {"reason", "status_group"} and key != "page"
+    }
+    shared["import_id"] = import_id
+    return {
+        "unknown_status": _filter_url(case_id, {**shared, "status_group": "manual_review"}),
+        "not_provided": _filter_url(case_id, {**shared, "reason": "not_provided"}),
+        "unrecognized": _filter_url(case_id, {**shared, "reason": "unrecognized"}),
     }
 
 
@@ -391,6 +421,8 @@ def _active_filters(state: dict[str, str]) -> list[str]:
         active.append(f"QID: {state['qid']}")
     if state["cve"]:
         active.append(f"CVE: {state['cve']}")
+    if state["reason"]:
+        active.append(f"Información: {REASON_LABELS[state['reason']]}")
     return active
 
 
@@ -443,6 +475,7 @@ def _section_context(
                 status_group=status_group,
                 snapshot_id=selected.id,
                 offset=(current_page - 1) * PER_PAGE,
+                reason=filter_state["reason"] or None,
             )
             total = result.get("total", 0)
             if current_page > _last_page(total):
@@ -465,6 +498,7 @@ def _section_context(
                     selected.id,
                     arguments=args,
                     status_group=status_group,
+                    reason=filter_state["reason"] or None,
                 ),
             )
             pagination = _pagination(
@@ -486,6 +520,14 @@ def _section_context(
         "rows": rows,
         "pagination": pagination,
         "scope_label": "Filtros activos" if active_filters else "Instantánea completa",
+        "clarify_links": (
+            _clarify_links(case_id, selected.id, filter_state) if selected is not None else None
+        ),
+        "review_url": (
+            _filter_url(case_id, {"import_id": selected.id, **filter_hidden})
+            if selected is not None
+            else None
+        ),
         "snapshots": snapshots,
         "selected_id": selected.id if selected is not None else None,
         "latest_id": latest_id,

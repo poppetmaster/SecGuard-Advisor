@@ -1,48 +1,80 @@
+{% macro long_cell(value, limit) %}
+{% if value and value|length > limit %}
+<details class="min-w-0">
+  <summary class="cursor-pointer whitespace-nowrap text-slate-700">
+    <span class="inline-block max-w-full truncate align-bottom">{{ value }}</span>
+  </summary>
+  <p class="mt-1 whitespace-normal break-words text-xs text-slate-600">{{ value }}</p>
+</details>
+{% else %}
+<span class="block truncate text-slate-700">{{ value or "—" }}</span>
+{% endif %}
+{% endmacro %}
+
 {% macro rows_table(rows, rows_truncated=False, pagination=None) %}
 {% set indicator_labels = {"positive": "Positivo", "negative_no_info": "Negativo/no informado", "indeterminate": "Indeterminado"} %}
-<div class="mt-4 max-h-[32rem] overflow-auto rounded-lg border border-slate-200 bg-white">
-  <table class="min-w-[72rem] divide-y divide-slate-200 text-sm">
+<div class="mt-4 w-full min-w-0 max-h-[70vh] overflow-auto rounded-lg border border-slate-200 bg-white">
+  <table class="w-full min-w-[88rem] table-fixed border-collapse text-sm">
     <caption class="sr-only">Registros de la instantánea seleccionada</caption>
-    <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+    <colgroup>
+      <col class="w-48">
+      <col class="w-80">
+      <col class="w-24">
+      <col class="w-28">
+      <col class="w-32">
+      <col class="w-44">
+      <col class="w-44">
+      <col class="w-36">
+      <col class="w-32">
+    </colgroup>
+    <thead class="sticky top-0 z-10 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-600">
       <tr>
-        <th scope="col" class="sticky top-0 z-10 min-w-40 bg-slate-50 px-3 py-2">Activo</th>
-        <th scope="col" class="sticky top-0 z-10 min-w-64 bg-slate-50 px-3 py-2">Título</th>
-        <th scope="col" class="sticky top-0 z-10 min-w-24 bg-slate-50 px-3 py-2 text-right">QID</th>
-        <th scope="col" class="sticky top-0 z-10 min-w-28 bg-slate-50 px-3 py-2">Estado</th>
-        <th scope="col" class="sticky top-0 z-10 min-w-32 bg-slate-50 px-3 py-2 text-right">Severidad</th>
-        <th scope="col" class="sticky top-0 z-10 min-w-48 bg-slate-50 px-3 py-2">Prioridad</th>
-        <th scope="col" class="sticky top-0 z-10 min-w-52 bg-slate-50 px-3 py-2">Indicadores</th>
-        <th scope="col" class="sticky top-0 z-10 min-w-40 bg-slate-50 px-3 py-2">CVE</th>
-        <th scope="col" class="sticky top-0 z-10 min-w-36 bg-slate-50 px-3 py-2">Detecciones</th>
+        <th scope="col" class="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 px-3 py-2">Activo</th>
+        <th scope="col" class="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 px-3 py-2">Título</th>
+        <th scope="col" class="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 px-3 py-2 text-right">QID</th>
+        <th scope="col" class="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 px-3 py-2">Estado</th>
+        <th scope="col" class="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 px-3 py-2 text-right">Severidad</th>
+        <th scope="col" class="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 px-3 py-2">Prioridad</th>
+        <th scope="col" class="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 px-3 py-2">Indicadores</th>
+        <th scope="col" class="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 px-3 py-2">CVE</th>
+        <th scope="col" class="sticky top-0 z-10 border-b border-slate-300 bg-slate-100 px-3 py-2">Detecciones</th>
       </tr>
     </thead>
-    <tbody class="divide-y divide-slate-100">
+    <tbody class="divide-y divide-slate-200">
       {% for row in rows %}
-      <tr class="align-top" data-row-number="{{ row.row_number }}">
-        <td class="px-3 py-2">
-          <span class="block max-w-40 truncate font-medium text-slate-900" title="{{ row.asset }}" aria-label="{{ row.asset }}">{{ row.asset }}</span>
+      <tr class="align-top even:bg-slate-50 hover:bg-slate-100" data-row-number="{{ row.row_number }}">
+        <td class="px-3 py-1.5 text-sm">
+          {{ long_cell(row.asset, 26) }}
         </td>
-        <td class="px-3 py-2">
-          <span class="block max-w-64 truncate text-slate-700" title="{{ row.title }}" aria-label="{{ row.title }}">{{ row.title }}</span>
+        <td class="px-3 py-1.5 text-sm">
+          {{ long_cell(row.title, 60) }}
         </td>
-        <td class="px-3 py-2 text-right font-mono text-xs text-slate-700">{{ row.qid }}</td>
-        <td class="px-3 py-2 text-slate-700">{{ row.status }}</td>
-        <td class="px-3 py-2 text-right text-slate-700"><span class="font-mono">{{ row.severity_level }}</span> · {{ row.severity_label }}</td>
-        <td class="px-3 py-2 text-slate-700">
-          {% if row.priority %}Prioritaria: explotabilidad y malware{% else %}No{% endif %}
-          {% if row.priority_reason %}<span class="block text-xs text-slate-500">{{ row.priority_reason }}</span>{% endif %}
-          {% if row.priority and row.status_group == "fixed" %}<span class="block text-xs text-amber-700">Antecedente prioritario; no es remediación pendiente.</span>{% endif %}
+        <td class="whitespace-nowrap px-3 py-1.5 text-right font-mono text-xs text-slate-700">{{ row.qid }}</td>
+        <td class="whitespace-nowrap px-3 py-1.5 text-slate-700">{{ row.status }}</td>
+        <td class="whitespace-nowrap px-3 py-1.5 text-right text-slate-700"><span class="font-mono">{{ row.severity_level }}</span> · {{ row.severity_label }}</td>
+        <td class="px-3 py-1.5 text-slate-700">
+          <span class="whitespace-nowrap">{{ "Sí" if row.priority else "No" }}</span>
+          {% if row.priority_reason or (row.priority and row.status_group == "fixed") %}
+          <details class="mt-0.5 min-w-0">
+            <summary class="cursor-pointer whitespace-nowrap text-xs text-slate-500">Detalle</summary>
+            {% if row.priority_reason %}<p class="mt-1 whitespace-normal break-words text-xs text-slate-600">{{ row.priority_reason }}</p>{% endif %}
+            {% if row.priority and row.status_group == "fixed" %}<p class="mt-1 whitespace-normal break-words text-xs text-amber-700">Antecedente prioritario; no es remediación pendiente.</p>{% endif %}
+          </details>
+          {% endif %}
         </td>
-        <td class="px-3 py-2 text-xs text-slate-700">
-          Explotabilidad: {{ indicator_labels.get(row.exploitability, row.exploitability) }}<br>
-          Malware: {{ indicator_labels.get(row.malware, row.malware) }}
+        <td class="px-3 py-1.5 text-xs leading-tight text-slate-700">
+          <span class="block whitespace-nowrap">Explotabilidad: {{ indicator_labels.get(row.exploitability, row.exploitability) }}</span>
+          <span class="block whitespace-nowrap">Malware: {{ indicator_labels.get(row.malware, row.malware) }}</span>
         </td>
-        <td class="px-3 py-2 font-mono text-xs text-slate-700">
+        <td class="px-3 py-1.5 font-mono text-xs">
           {% if row.cves %}
-          <span class="block max-w-40 truncate" title="{{ row.cves|join(', ') }}" aria-label="CVE: {{ row.cves|join(', ') }}">{{ row.cves|join(", ") }}</span>
-          {% else %}—{% endif %}
+          {{ long_cell(row.cves|join(", "), 24) }}
+          {% else %}<span class="text-slate-700">—</span>{% endif %}
         </td>
-        <td class="px-3 py-2 text-xs text-slate-600">{{ row.first_detected or "—" }}<br>{{ row.last_detected or "—" }}</td>
+        <td class="whitespace-nowrap px-3 py-1.5 text-xs leading-tight text-slate-600">
+          <span class="block">{{ row.first_detected or "—" }}</span>
+          <span class="block">{{ row.last_detected or "—" }}</span>
+        </td>
       </tr>
       {% endfor %}
     </tbody>

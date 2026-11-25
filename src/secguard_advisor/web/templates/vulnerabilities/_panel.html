@@ -122,6 +122,14 @@
         <label class="block text-sm font-medium text-slate-800" for="cve">CVE</label>
         <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="cve" name="cve" value="{{ filter_state.cve }}">
       </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-800" for="reason">Información del reporte</label>
+        <select class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" id="reason" name="reason">
+          <option value="" {% if not filter_state.reason %}selected{% endif %}>Todas</option>
+          <option value="not_provided" {% if filter_state.reason == "not_provided" %}selected{% endif %}>Datos no proporcionados</option>
+          <option value="unrecognized" {% if filter_state.reason == "unrecognized" %}selected{% endif %}>Valores no reconocidos</option>
+        </select>
+      </div>
     </div>
     {% if filter_errors %}
     <div class="mt-3 rounded-lg border border-red-300 bg-red-50 p-2 text-sm text-red-900" role="alert">
@@ -143,7 +151,7 @@
     {% endif %}
   </form>
 
-  {{ summary_block(summary, severity_labels, manifest_labels, scope_label) }}
+  {{ summary_block(summary, severity_labels, manifest_labels, scope_label, clarify_links, review_url) }}
   {% if rows %}
   {{ rows_table(rows, pagination=pagination) }}
   {% else %}

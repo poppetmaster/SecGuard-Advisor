@@ -23,17 +23,49 @@
     }
   }
 
+  // Hermanos del mismo nivel: los grupos comparten contenedor (nav o ul). Un grupo
+  // anidado no cierra a su antecesor porque su nivel es otro.
+  function siblingGroups(button) {
+    var wrapper = button.parentElement;
+    var level = wrapper && wrapper.parentElement;
+    if (!level) {
+      return [];
+    }
+    var siblings = [];
+    Array.prototype.forEach.call(level.children, function (child) {
+      var candidate = child.querySelector(":scope > [data-nav-accordion]");
+      if (candidate && candidate !== button) {
+        siblings.push(candidate);
+      }
+    });
+    return siblings;
+  }
+
+  function panelFor(button) {
+    return document.getElementById(button.getAttribute("aria-controls"));
+  }
+
   // Sin JavaScript los paneles quedan visibles y todas las opciones son alcanzables.
   Array.prototype.forEach.call(
     document.querySelectorAll("[data-nav-accordion]"),
     function (button) {
-      var panel = document.getElementById(button.getAttribute("aria-controls"));
-      if (!panel) {
+      var panel = panelFor(button);
+      if (!panel || button.dataset.navReady === "true") {
         return;
       }
+      button.dataset.navReady = "true";
       apply(button, panel, button.getAttribute("aria-expanded") === "true");
       button.addEventListener("click", function () {
-        apply(button, panel, button.getAttribute("aria-expanded") !== "true");
+        var expanded = button.getAttribute("aria-expanded") === "true";
+        if (!expanded) {
+          siblingGroups(button).forEach(function (sibling) {
+            var siblingPanel = panelFor(sibling);
+            if (siblingPanel) {
+              apply(sibling, siblingPanel, false);
+            }
+          });
+        }
+        apply(button, panel, !expanded);
       });
     }
   );

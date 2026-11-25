@@ -54,10 +54,10 @@ ROW_PLAN: tuple[tuple[int, str, str, str, int], ...] = (
 )
 
 CLARIFY = {
-    "clarify-unknown-status": "4",
-    "clarify-exploitability-indeterminate": "4",
-    "clarify-malware-indeterminate": "4",
-    "clarify-total": "9",
+    "unknown_status": "4",
+    "not_provided": "6",
+    "unrecognized": "0",
+    "total": "9",
 }
 
 REPORT_PHRASE = "La vista web y el PDF consumen el mismo dataset calculado en SQLite"
@@ -75,7 +75,16 @@ def _csv_rows() -> list[dict[str, str]]:
     for count, status, exploitability, malware, severity in ROW_PLAN:
         for _ in range(count):
             number += 1
-            asset = f"activo-{number:02d}.example"
+            asset = (
+                "aaa-activo-con-nombre-muy-largo-para-forzar-truncado.example"
+                if number == 1
+                else f"activo-{number:02d}.example"
+            )
+            title = (
+                "Hallazgo ficticio con un título deliberadamente largo para comprobar el truncado"
+                if number == 1
+                else f"Hallazgo ficticio {number:02d}"
+            )
             rows.append(
                 make_row(
                     **{
@@ -83,7 +92,7 @@ def _csv_rows() -> list[dict[str, str]]:
                         "DNS": asset,
                         "NetBIOS": f"ACTIVO-{number:02d}",
                         "QID": f"90{number:04d}",
-                        "Title": f"Hallazgo ficticio {number:02d}",
+                        "Title": title,
                         "Vuln Status": status,
                         "Severity": str(severity),
                         "Exploitability": exploitability,
@@ -313,12 +322,18 @@ def test_ux_navigation_vulnerabilities_and_destinations_browser(
             assert cases_acc.get_attribute("aria-expanded") == "false"
             assert page.locator("#nav-group-cases").is_visible() is False
             url_before = page.url
+            caret_transform = (
+                "el => getComputedStyle(el.querySelector('[data-nav-caret]')).transform"
+            )
+            assert cases_acc.evaluate(caret_transform) == "none"
             cases_acc.click()
             assert cases_acc.get_attribute("aria-expanded") == "true"
             assert page.locator("#nav-group-cases").is_visible() is True
+            assert cases_acc.evaluate(caret_transform) != "none"
             assert page.url == url_before
             cases_acc.click()
             assert cases_acc.get_attribute("aria-expanded") == "false"
+            assert cases_acc.evaluate(caret_transform) == "none"
             assert page.locator("#nav-group-cases").is_visible() is False
             assert page.url == url_before
             page.screenshot(path=str(EVIDENCE / "01-navegacion-escritorio.png"), full_page=True)
@@ -350,27 +365,53 @@ def test_ux_navigation_vulnerabilities_and_destinations_browser(
             # --- Vulnerabilities cards, table and pagination -------------------
             assert (
                 page.locator("#clarify-title").inner_text().strip()
-                == "Registros con información por aclarar"
+                == "Información disponible del reporte"
             )
             assert (
                 page.locator("[data-metric-card='total']").get_attribute("data-metric-value")
                 == "60"
             )
             assert "Instantánea completa" in page.locator("[data-metric-card='total']").inner_text()
-            clarify_text = page.locator("section[aria-labelledby='clarify-title']").inner_text()
-            for label in (
-                "Estado desconocido",
-                "Explotabilidad indeterminada",
-                "Malware indeterminado",
-                "Total de registros afectados",
-            ):
-                assert label in clarify_text
+            panel = page.locator("section[aria-labelledby='clarify-title']")
+            panel_text = panel.inner_text()
+            assert "Un campo vacío no confirma ni descarta explotabilidad o malware." in panel_text
+            assert "Puedes continuar con el análisis y generar el informe." in panel_text
+            assert "Alcance: instantánea completa" in panel_text
+            assert "no se obtiene sumándolas" in panel_text
             observed_clarify = {
-                key: page.locator(f"[data-metric-card='{key}']").get_attribute("data-metric-value")
+                key: panel.locator(f"[data-clarify='{key}']").inner_text().split(" ")[0]
                 for key in CLARIFY
             }
             assert observed_clarify == CLARIFY
-            page.screenshot(path=str(EVIDENCE / "03-vulnerabilidades-tarjetas.png"), full_page=True)
+            actions = panel.locator("[data-clarify-actions]")
+            assert actions.get_attribute("open") is None
+            actions.locator("summary").click()
+            assert actions.get_attribute("open") is not None
+            actions_text = actions.inner_text()
+            assert "Revisar los registros filtrados" in actions_text
+            assert "no consulta Qualys" in actions_text
+            assert panel.locator("a[href*='reason=not_provided']").count() == 1
+            assert panel.locator("a[href*='reason=unrecognized']").count() == 1
+            assert panel.locator("a[href*='status_group=manual_review']").count() == 1
+            page.locator("[data-metric-card='total']").scroll_into_view_if_needed()
+            page.screenshot(path=str(EVIDENCE / "03-vulnerabilidades-tarjetas.png"))
+            panel.screenshot(path=str(EVIDENCE / "09-informacion-reporte.png"))
+
+            # Opening the sibling "Casos" group above closed the case tree; reopen it so the
+            # nested vulnerabilities group is reachable again.
+            if (
+                page.locator("aside [aria-controls='nav-group-case']").get_attribute(
+                    "aria-expanded"
+                )
+                != "true"
+            ):
+                page.locator("aside [aria-controls='nav-group-case']").click()
+            assert (
+                page.locator("aside [aria-controls='nav-group-case']").get_attribute(
+                    "aria-expanded"
+                )
+                == "true"
+            )
 
             # The vulnerabilities group toggles without leaving the section.
             vuln_group = page.locator("aside [aria-controls='nav-group-vulnerabilities']")
@@ -379,13 +420,59 @@ def test_ux_navigation_vulnerabilities_and_destinations_browser(
             assert vuln_group.get_attribute("aria-expanded") == "false"
             assert page.locator("#nav-group-vulnerabilities").is_visible() is False
             assert page.url == vuln_url
-            page.screenshot(path=str(EVIDENCE / "02-acordeon-vulnerabilidades.png"), full_page=True)
+            page.locator("aside").screenshot(
+                path=str(EVIDENCE / "02-acordeon-vulnerabilidades.png")
+            )
             vuln_group.click()
             assert vuln_group.get_attribute("aria-expanded") == "true"
             assert page.locator("#nav-group-vulnerabilities").is_visible() is True
 
+            # Sibling groups are exclusive; the nested group never closes its ancestor.
+            cases_acc = page.locator("aside [aria-controls='nav-group-cases']")
+            case_acc = page.locator("aside [aria-controls='nav-group-case']")
+            admin_acc = page.locator("aside [aria-controls='nav-group-administration']")
+            assert case_acc.get_attribute("aria-expanded") == "true"
+            assert cases_acc.get_attribute("aria-expanded") == "false"
+            cases_acc.click()
+            assert cases_acc.get_attribute("aria-expanded") == "true"
+            assert case_acc.get_attribute("aria-expanded") == "false"
+            assert page.locator("#nav-group-case").is_visible() is False
+            assert page.url == vuln_url
+            page.locator("aside").screenshot(path=str(EVIDENCE / "10-acordeon-exclusivo.png"))
+            case_acc.click()
+            assert case_acc.get_attribute("aria-expanded") == "true"
+            assert cases_acc.get_attribute("aria-expanded") == "false"
+            admin_acc.click()
+            assert admin_acc.get_attribute("aria-expanded") == "true"
+            assert case_acc.get_attribute("aria-expanded") == "false"
+            admin_acc.click()
+            assert admin_acc.get_attribute("aria-expanded") == "false"
+            case_acc.click()
+            assert case_acc.get_attribute("aria-expanded") == "true"
+            assert vuln_group.get_attribute("aria-expanded") == "true"
+            vuln_group.click()
+            assert vuln_group.get_attribute("aria-expanded") == "false"
+            assert case_acc.get_attribute("aria-expanded") == "true"
+            vuln_group.click()
+
             before = _table_box(page)
             assert before["position"] == "sticky"
+            container_style = page.evaluate(
+                """() => {
+                  const table = document.querySelector('#vulnerabilities-panel table');
+                  const container = table.parentElement;
+                  const style = getComputedStyle(container);
+                  return {
+                    maxHeight: style.maxHeight,
+                    overflow: style.overflow,
+                    width: container.clientWidth,
+                    content: container.scrollWidth,
+                  };
+                }"""
+            )
+            assert container_style["maxHeight"] != "none"
+            assert container_style["overflow"] in {"auto", "scroll"}
+            assert container_style["content"] > container_style["width"]
             _scroll_table(page, 200, 80)
             after = _table_box(page)
             assert after["scrollTop"] == 200
@@ -396,7 +483,21 @@ def test_ux_navigation_vulnerabilities_and_destinations_browser(
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"
             )
-            page.screenshot(path=str(EVIDENCE / "04-tabla-desplazada.png"), full_page=True)
+            page.locator("#vulnerabilities-panel table").locator("..").screenshot(
+                path=str(EVIDENCE / "04-tabla-desplazada.png")
+            )
+
+            _scroll_table(page, 0, 0)
+            long_row = page.locator("#vulnerabilities-panel tbody tr").filter(
+                has_text="aaa-activo-con-nombre-muy-largo"
+            )
+            assert long_row.count() == 1
+            asset_details = long_row.first.locator("details").first
+            assert "aaa-activo-con-nombre-muy-largo" in asset_details.inner_text()
+            asset_details.locator("summary").click()
+            assert "aaa-activo-con-nombre-muy-largo-para-forzar-truncado.example" in (
+                asset_details.inner_text()
+            )
 
             first_asset = _first_asset(page)
             assert first_asset

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from secguard_advisor.db.models import (
@@ -13,6 +13,28 @@ from secguard_advisor.db.models import (
     QualysVulnerability,
     QualysVulnerabilityCve,
 )
+
+# Motivos del evaluador persistidos en cada registro (ver `vulnerabilities/policies.py`).
+REASON_NOT_PROVIDED = "Campo vacío"
+REASON_UNRECOGNIZED = "Estructura no reconocida"
+REASON_FILTERS = {"not_provided": REASON_NOT_PROVIDED, "unrecognized": REASON_UNRECOGNIZED}
+
+
+def reason_condition(reason: str | None):
+    """Predicado de registros indeterminados por motivo, sobre ambos indicadores."""
+    value = REASON_FILTERS.get(reason or "")
+    if value is None:
+        return None
+    return or_(
+        and_(
+            QualysVulnerability.exploitability_eval == "indeterminate",
+            QualysVulnerability.exploitability_reason == value,
+        ),
+        and_(
+            QualysVulnerability.malware_eval == "indeterminate",
+            QualysVulnerability.malware_reason == value,
+        ),
+    )
 
 
 class QualysQueryError(ValueError):
@@ -84,11 +106,20 @@ def resolve_snapshot(
     )
 
 
-def _filters(case_id: str, import_id: str, arguments: Any, status_group: str | None) -> list:
+def _filters(
+    case_id: str,
+    import_id: str,
+    arguments: Any,
+    status_group: str | None,
+    reason: str | None = None,
+) -> list:
     filters = [
         QualysVulnerability.case_id == case_id,
         QualysVulnerability.import_id == import_id,
     ]
+    condition = reason_condition(reason)
+    if condition is not None:
+        filters.append(condition)
     if status_group is not None:
         filters.append(QualysVulnerability.status_group == status_group)
     if getattr(arguments, "asset", None):
@@ -221,11 +252,13 @@ def imported_result(
     status_group: str | None,
     snapshot_id: str | None = None,
     offset: int = 0,
+    reason: str | None = None,
 ) -> dict:
     """Devuelve el bloque de una instantánea confirmada o un resultado vacío.
 
     ``offset`` desplaza el detalle paginado; los conteos siguen cubriendo todo el conjunto
-    filtrado. Su valor por defecto mantiene intactos los llamadores que no paginan.
+    filtrado. Su valor por defecto mantiene intactos los llamadores que no paginan. ``reason``
+    filtra por motivo del evaluador (datos no proporcionados o valores no reconocidos).
     """
     snapshot = resolve_snapshot(
         session,
@@ -249,7 +282,7 @@ def imported_result(
             "truncated": False,
             "empty_reason": "no_confirmed_import",
         }
-    filters = _filters(case_id, snapshot.id, arguments, status_group)
+    filters = _filters(case_id, snapshot.id, arguments, status_group, reason)
     total = (
         session.scalar(select(func.count()).select_from(QualysVulnerability).where(*filters)) or 0
     )
@@ -341,20 +374,24 @@ def clarify_counts(
     *,
     arguments: Any | None = None,
     status_group: str | None = None,
+    reason: str | None = None,
 ) -> dict[str, int]:
-    """Cuenta por motivo los registros con información por aclarar.
+    """Cuenta los registros con información por aclarar, por motivo y por indicador.
 
     Sin ``arguments`` cuenta la importación completa; con ``arguments`` respeta los mismos
-    filtros del detalle. El total de la unión no se calcula aquí: se toma de
-    ``manual_review_rows`` para no duplicar la definición.
+    filtros del detalle. ``not_provided`` y ``unrecognized`` cuentan registros, no celdas: un
+    registro con los dos indicadores vacíos suma una vez en cada grupo. El total de la unión no
+    se calcula aquí: se toma de ``manual_review_rows`` para no duplicar la definición.
     """
     filters = [QualysVulnerability.case_id == case_id, QualysVulnerability.import_id == import_id]
     if arguments is not None:
-        filters = _filters(case_id, import_id, arguments, status_group)
+        filters = _filters(case_id, import_id, arguments, status_group, reason)
     conditions = {
         "unknown_status": QualysVulnerability.status_group == "manual_review",
         "exploitability_indeterminate": QualysVulnerability.exploitability_eval == "indeterminate",
         "malware_indeterminate": QualysVulnerability.malware_eval == "indeterminate",
+        "not_provided": reason_condition("not_provided"),
+        "unrecognized": reason_condition("unrecognized"),
     }
     return {
         key: session.scalar(

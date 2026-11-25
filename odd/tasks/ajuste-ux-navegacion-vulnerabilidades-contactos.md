@@ -253,3 +253,23 @@ respuesta 200 cuando el campo falta (pruebas existentes).
 - Suites de navegador afectadas: **13 passed** (incluye `test_ux_browser.py`, 21 s).
 - Informe consolidado con árbol, rutas, métricas, resultados, capturas, límites y reinicio.
 - Sin cambios de esquema ni de arquitectura; la constitución no se modifica y el informe lo justifica.
+
+### L8 — Corrección tras revisión del usuario (2026-11-25)
+
+Reportes del usuario: tabla mal visualizada, menú sin comportamiento de acordeón y bloque ámbar
+percibido como alerta masiva. Reproducción en Chrome real con 60 filas ficticias:
+- tabla con filas de 89 px por envoltura de texto y sin `colgroup`; texto completo solo en `title`;
+- acordeones funcionando uno a uno pero **sin exclusividad entre hermanos**;
+- bloque de 734 px, ámbar, 4 tarjetas grandes, 0 despliegues y 0 enlaces.
+
+Descartado con evidencia: JS no cargado, ids duplicados, `aria-controls` roto, estilos que anulan
+`hidden`, controladores duplicados y Flowbite conectado.
+
+Corregido: bloque «Información disponible del reporte» por motivo persistido con `details` y enlaces a
+filtros (nuevo filtro de servidor `reason`, conservando instantánea, filtros y paginación); tabla con
+`colgroup`, `table-fixed`, 70vh, encabezado fijo, filas compactas y `details` accesible; menú con
+exclusividad de hermanos y sin cerrar antecesores.
+
+Resultados: `make check` **950 passed, 50 deselected**; suites de navegador afectadas **12 passed**;
+`test_ux_browser.py` **1 passed**; `make assets` y pre-commit verdes. Informe: sección 9 de
+`docs/planificacion/ajuste-ux-navegacion-vulnerabilidades-contactos.md`.
